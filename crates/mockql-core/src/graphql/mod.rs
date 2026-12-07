@@ -34,4 +34,5 @@ pub mod types;
 
 pub use types::GraphQLRequest;
 pub use types::GraphQLResponse;
+pub use types::GraphQLSingleRequest;
 pub use types::SchemaTypes;

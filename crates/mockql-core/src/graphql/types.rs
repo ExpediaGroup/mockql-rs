@@ -21,16 +21,21 @@ use apollo_compiler::collections::IndexMap;
 use apollo_compiler::schema::ExtendedType;
 use serde::Deserialize;
 use serde::Serialize;
+use serde::de::MapAccess;
+use serde::de::SeqAccess;
+use serde::de::Visitor;
+use serde::de::value::MapAccessDeserializer;
+use serde::de::value::SeqAccessDeserializer;
 use serde_json_bytes::ByteString;
 use serde_json_bytes::Map;
 use serde_json_bytes::Value;
 use std::fmt;
 use std::fmt::Display;
 
-/// A standard GraphQL JSON request.
+/// A single GraphQL JSON request.
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
-pub struct GraphQLRequest {
+pub struct GraphQLSingleRequest {
   /// The GraphQL query string.
   pub query: String,
   /// The operation name to execute.
@@ -41,6 +46,41 @@ pub struct GraphQLRequest {
   /// Optional extensions.
   #[serde(default, deserialize_with = "deserialize_null_to_default")]
   pub extensions: Map<ByteString, Value>,
+}
+
+/// A GraphQL JSON request, either a single operation or a batch of operations.
+#[derive(Debug, Clone)]
+pub enum GraphQLRequest {
+  /// A single GraphQL operation.
+  Single(GraphQLSingleRequest),
+  /// A batch of GraphQL operations.
+  Batch(Vec<GraphQLSingleRequest>),
+}
+
+// Dispatch by JSON shape rather than #[serde(untagged)] to preserve serde field errors
+// and prevent top-level JSON arrays from deserializing as positional GraphQLSingleRequest structs.
+impl<'de> Deserialize<'de> for GraphQLRequest {
+  fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+    struct RequestVisitor;
+
+    impl<'de> Visitor<'de> for RequestVisitor {
+      type Value = GraphQLRequest;
+
+      fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a GraphQL request object or an array of GraphQL request objects")
+      }
+
+      fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+        GraphQLSingleRequest::deserialize(MapAccessDeserializer::new(map)).map(GraphQLRequest::Single)
+      }
+
+      fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+        Vec::deserialize(SeqAccessDeserializer::new(seq)).map(GraphQLRequest::Batch)
+      }
+    }
+
+    deserializer.deserialize_any(RequestVisitor)
+  }
 }
 
 /// The set of filtered types required to describe an operation.
@@ -126,5 +166,56 @@ impl MergeableResponse for GraphQLResponse {
 
   fn take_errors_from(&mut self, source: &mut Self) {
     self.errors.append(&mut source.errors);
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn deserializes_single_request() {
+    let request: GraphQLRequest = serde_json::from_str(
+      r#"{"query": "{ hello }", "operationName": "Hello", "variables": null, "extensions": null}"#,
+    )
+    .expect("single request should deserialize");
+
+    let GraphQLRequest::Single(single) = request else {
+      panic!("expected single request variant");
+    };
+    assert_eq!(single.query, "{ hello }");
+    assert_eq!(single.operation_name.as_deref(), Some("Hello"));
+    assert!(single.variables.is_empty());
+    assert!(single.extensions.is_empty());
+  }
+
+  #[test]
+  fn deserializes_batch_request() {
+    let request: GraphQLRequest =
+      serde_json::from_str(r#"[{"query": "{ first }"}, {"query": "{ second }"}]"#).expect("batch should deserialize");
+
+    let GraphQLRequest::Batch(items) = request else {
+      panic!("expected batch request variant");
+    };
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0].query, "{ first }");
+    assert_eq!(items[1].query, "{ second }");
+
+    let single_item: GraphQLRequest =
+      serde_json::from_str(r#"[{"query": "{ only }"}]"#).expect("single-item batch should deserialize");
+    assert!(matches!(single_item, GraphQLRequest::Batch(items) if items.len() == 1));
+
+    let empty: GraphQLRequest = serde_json::from_str("[]").expect("empty batch should deserialize");
+    assert!(matches!(empty, GraphQLRequest::Batch(items) if items.is_empty()));
+  }
+
+  #[test]
+  fn rejects_invalid_requests() {
+    let err = serde_json::from_str::<GraphQLRequest>("{}").unwrap_err();
+    assert!(err.to_string().contains("missing field `query`"));
+
+    for input in [r#""foo""#, "[1]", r#"["{ first }", null]"#] {
+      assert!(serde_json::from_str::<GraphQLRequest>(input).is_err());
+    }
   }
 }

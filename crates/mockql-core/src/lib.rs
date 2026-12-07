@@ -32,6 +32,7 @@ pub type Header = (reqwest::header::HeaderName, reqwest::header::HeaderValue);
 
 pub use graphql::GraphQLRequest;
 pub use graphql::GraphQLResponse;
+pub use graphql::GraphQLSingleRequest;
 pub use graphql::SchemaTypes;
 pub use graphql::minify::MinifyExt;
 pub use graphql::mock_response_prompt::DEBUG_KEY;
