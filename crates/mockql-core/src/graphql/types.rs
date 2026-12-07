@@ -168,3 +168,54 @@ impl MergeableResponse for GraphQLResponse {
     self.errors.append(&mut source.errors);
   }
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn deserializes_single_request() {
+    let request: GraphQLRequest = serde_json::from_str(
+      r#"{"query": "{ hello }", "operationName": "Hello", "variables": null, "extensions": null}"#,
+    )
+    .expect("single request should deserialize");
+
+    let GraphQLRequest::Single(single) = request else {
+      panic!("expected single request variant");
+    };
+    assert_eq!(single.query, "{ hello }");
+    assert_eq!(single.operation_name.as_deref(), Some("Hello"));
+    assert!(single.variables.is_empty());
+    assert!(single.extensions.is_empty());
+  }
+
+  #[test]
+  fn deserializes_batch_request() {
+    let request: GraphQLRequest =
+      serde_json::from_str(r#"[{"query": "{ first }"}, {"query": "{ second }"}]"#).expect("batch should deserialize");
+
+    let GraphQLRequest::Batch(items) = request else {
+      panic!("expected batch request variant");
+    };
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0].query, "{ first }");
+    assert_eq!(items[1].query, "{ second }");
+
+    let single_item: GraphQLRequest =
+      serde_json::from_str(r#"[{"query": "{ only }"}]"#).expect("single-item batch should deserialize");
+    assert!(matches!(single_item, GraphQLRequest::Batch(items) if items.len() == 1));
+
+    let empty: GraphQLRequest = serde_json::from_str("[]").expect("empty batch should deserialize");
+    assert!(matches!(empty, GraphQLRequest::Batch(items) if items.is_empty()));
+  }
+
+  #[test]
+  fn rejects_invalid_requests() {
+    let err = serde_json::from_str::<GraphQLRequest>("{}").unwrap_err();
+    assert!(err.to_string().contains("missing field `query`"));
+
+    for input in [r#""foo""#, "[1]", r#"["{ first }", null]"#] {
+      assert!(serde_json::from_str::<GraphQLRequest>(input).is_err());
+    }
+  }
+}
