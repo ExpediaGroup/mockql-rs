@@ -13,7 +13,7 @@ mockql proxy [OPTIONS] --port <PORT> --graphql-url <GRAPHQL_URL> <COMMAND>
 
 The proxy exposes:
 
-- `POST /graphql` for GraphQL requests.
+- `POST /graphql` for single and batched (JSON array) GraphQL requests, executing batched operations concurrently and returning responses in request order.
 - `GET /graphiql` and `GET /` for a [GraphiQL](https://github.com/graphql/graphiql/blob/main/packages/graphiql/README.md) interface.
 - `GET /health` for a health check.
 
