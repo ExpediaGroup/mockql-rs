@@ -21,16 +21,21 @@ use apollo_compiler::collections::IndexMap;
 use apollo_compiler::schema::ExtendedType;
 use serde::Deserialize;
 use serde::Serialize;
+use serde::de::MapAccess;
+use serde::de::SeqAccess;
+use serde::de::Visitor;
+use serde::de::value::MapAccessDeserializer;
+use serde::de::value::SeqAccessDeserializer;
 use serde_json_bytes::ByteString;
 use serde_json_bytes::Map;
 use serde_json_bytes::Value;
 use std::fmt;
 use std::fmt::Display;
 
-/// A standard GraphQL JSON request.
+/// A single GraphQL JSON request.
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
-pub struct GraphQLRequest {
+pub struct GraphQLSingleRequest {
   /// The GraphQL query string.
   pub query: String,
   /// The operation name to execute.
@@ -41,6 +46,41 @@ pub struct GraphQLRequest {
   /// Optional extensions.
   #[serde(default, deserialize_with = "deserialize_null_to_default")]
   pub extensions: Map<ByteString, Value>,
+}
+
+/// A GraphQL JSON request, either a single operation or a batch of operations.
+#[derive(Debug, Clone)]
+pub enum GraphQLRequest {
+  /// A single GraphQL operation.
+  Single(GraphQLSingleRequest),
+  /// A batch of GraphQL operations.
+  Batch(Vec<GraphQLSingleRequest>),
+}
+
+// Dispatch by JSON shape rather than #[serde(untagged)] to preserve serde field errors
+// and prevent top-level JSON arrays from deserializing as positional GraphQLSingleRequest structs.
+impl<'de> Deserialize<'de> for GraphQLRequest {
+  fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+    struct RequestVisitor;
+
+    impl<'de> Visitor<'de> for RequestVisitor {
+      type Value = GraphQLRequest;
+
+      fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a GraphQL request object or an array of GraphQL request objects")
+      }
+
+      fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+        GraphQLSingleRequest::deserialize(MapAccessDeserializer::new(map)).map(GraphQLRequest::Single)
+      }
+
+      fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+        Vec::deserialize(SeqAccessDeserializer::new(seq)).map(GraphQLRequest::Batch)
+      }
+    }
+
+    deserializer.deserialize_any(RequestVisitor)
+  }
 }
 
 /// The set of filtered types required to describe an operation.

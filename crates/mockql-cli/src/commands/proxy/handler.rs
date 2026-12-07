@@ -29,53 +29,15 @@ use axum::response::IntoResponse;
 use axum::response::Response;
 use mockql_core::GraphQLRequest;
 use mockql_core::GraphQLResponse;
+use mockql_core::GraphQLSingleRequest;
 use mockql_core::Header;
 use mockql_core::MOCK_RESPONSE_EXTENSION_KEY;
 use mockql_core::MockServiceRequest;
 use mockql_core::SCHEMA_EXTENSION_KEY;
 use mockql_core::ServiceError;
-use serde::Deserialize;
-use serde::de::MapAccess;
-use serde::de::SeqAccess;
-use serde::de::Visitor;
-use serde::de::value::MapAccessDeserializer;
-use serde::de::value::SeqAccessDeserializer;
 use serde_json_bytes::json;
-use std::fmt;
 use std::sync::Arc;
 use tokio::task::JoinSet;
-
-#[derive(Debug)]
-pub(crate) enum GraphQLBatchRequest {
-  Single(GraphQLRequest),
-  Batch(Vec<GraphQLRequest>),
-}
-
-// Dispatch by JSON shape rather than #[serde(untagged)] to preserve serde field errors
-// and prevent JSON arrays from deserializing as positional GraphQLRequest structs.
-impl<'de> Deserialize<'de> for GraphQLBatchRequest {
-  fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-    struct BatchVisitor;
-
-    impl<'de> Visitor<'de> for BatchVisitor {
-      type Value = GraphQLBatchRequest;
-
-      fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a GraphQL request object or an array of GraphQL request objects")
-      }
-
-      fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-        GraphQLRequest::deserialize(MapAccessDeserializer::new(map)).map(GraphQLBatchRequest::Single)
-      }
-
-      fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
-        Vec::deserialize(SeqAccessDeserializer::new(seq)).map(GraphQLBatchRequest::Batch)
-      }
-    }
-
-    deserializer.deserialize_any(BatchVisitor)
-  }
-}
 
 /// Handles single and batched GraphQL requests.
 /// Single-request failures return 500; batches always return 200 with per-item error entries.
@@ -83,16 +45,16 @@ pub(crate) async fn handle(
   Extension(config): Extension<SharedProxyConfig>,
   State(state): State<SharedProxyState>,
   headers: HeaderMap,
-  Json(payload): Json<GraphQLBatchRequest>,
+  Json(payload): Json<GraphQLRequest>,
 ) -> Response {
   let upstream_headers = extract_upstream_headers(headers);
 
   match payload {
-    GraphQLBatchRequest::Single(request) => match execute_single(&config, &state, upstream_headers, request).await {
+    GraphQLRequest::Single(request) => match execute_single(&config, &state, upstream_headers, request).await {
       Ok(response) => Json(response).into_response(),
       Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, Json(error_response(err.to_string()))).into_response(),
     },
-    GraphQLBatchRequest::Batch(requests) => {
+    GraphQLRequest::Batch(requests) => {
       // shortcut: unbounded concurrency per batch; add a semaphore if large batches need throttling
       let count = requests.len();
       let mut set = JoinSet::new();
@@ -129,7 +91,7 @@ async fn execute_single(
   config: &ProxyConfig,
   state: &ProxyState,
   upstream_headers: Vec<Header>,
-  request: GraphQLRequest,
+  request: GraphQLSingleRequest,
 ) -> Result<GraphQLResponse, ServiceError> {
   let schema_extension = request
     .extensions
@@ -221,7 +183,7 @@ mod tests {
   async fn single_request_executes_and_reports_errors() {
     let upstream_url = spawn_router(Router::new().route(
       "/graphql",
-      post(|Json(req): Json<GraphQLRequest>| async move { Json(json!({ "data": { "first": req.query } })) }),
+      post(|Json(req): Json<GraphQLSingleRequest>| async move { Json(json!({ "data": { "first": req.query } })) }),
     ))
     .await;
     let proxy_url = spawn_proxy(upstream_url).await;
@@ -255,7 +217,7 @@ mod tests {
       "/graphql",
       post({
         let barrier = Arc::clone(&barrier);
-        move |Json(req): Json<GraphQLRequest>| {
+        move |Json(req): Json<GraphQLSingleRequest>| {
           let barrier = Arc::clone(&barrier);
           async move {
             // Barrier requires both requests to be in flight simultaneously.
