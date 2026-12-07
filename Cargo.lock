@@ -1390,6 +1390,7 @@ dependencies = [
  "humantime",
  "mockql-core",
  "reqwest",
+ "serde",
  "serde_json",
  "serde_json_bytes",
  "thiserror 2.0.18",
