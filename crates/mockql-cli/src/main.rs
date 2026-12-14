@@ -18,10 +18,12 @@
 #[path = "commands/mod.rs"]
 mod commands;
 
+use crate::commands::CodeModeArgs;
 use crate::commands::OneshotArgs;
 use crate::commands::ProxyArgs;
 use crate::commands::SchemaArgs;
 use crate::commands::UpgradeArgs;
+use crate::commands::exec_codemode;
 use crate::commands::exec_oneshot;
 use crate::commands::exec_proxy;
 use crate::commands::exec_schema;
@@ -49,6 +51,11 @@ enum Commands {
   Proxy(ProxyArgs),
   #[command(about = "Print a GraphQL schema decorated with the mock directive")]
   Schema(SchemaArgs),
+  #[command(
+    name = "codemode",
+    about = "Start a stdio MCP server for exploring a GraphQL schema with Rhai scripts"
+  )]
+  CodeMode(CodeModeArgs),
   #[command(about = "Upgrade mockql to the latest release")]
   Upgrade(UpgradeArgs),
 }
@@ -77,6 +84,7 @@ async fn main() -> ExitCode {
     Commands::Oneshot(args) => exec_oneshot(args).await,
     Commands::Proxy(args) => exec_proxy(args).await,
     Commands::Schema(args) => exec_schema(args).await,
+    Commands::CodeMode(args) => exec_codemode(args).await,
     Commands::Upgrade(args) => exec_upgrade(args).await,
   };
   match result {

@@ -12,12 +12,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+mod codemode;
 mod oneshot;
 mod proxy;
 mod schema;
 mod shared;
 mod upgrade;
 
+pub(super) use self::codemode::CodeModeArgs;
+pub(super) use self::codemode::exec_codemode;
 pub(super) use self::oneshot::OneshotArgs;
 pub(super) use self::oneshot::exec_oneshot;
 pub(super) use self::proxy::ProxyArgs;

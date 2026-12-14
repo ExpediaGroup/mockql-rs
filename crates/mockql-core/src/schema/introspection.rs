@@ -17,7 +17,6 @@
 use crate::Header;
 use cynic::http::CynicReqwestError;
 use cynic::http::ReqwestExt;
-use cynic_introspection::CapabilitySet;
 use cynic_introspection::IntrospectionQuery;
 use cynic_introspection::SchemaError;
 use cynic_introspection::SpecificationVersion;
@@ -26,40 +25,76 @@ use reqwest::StatusCode;
 use reqwest::Url;
 use reqwest::header::HeaderMap;
 
-/// Loads a validated Apollo schema by executing the standard introspection query.
+/// Reconstructs SDL using the newest supported introspection query.
 pub async fn load_schema_with_introspection(
   url: &Url,
   headers: &[Header],
   client: &Client,
 ) -> Result<String, IntrospectionError> {
-  let introspection_result =
-    match execute_instrospection_query(url, headers, client, SpecificationVersion::October2021.capabilities()).await {
-      Ok(introspection_result) => introspection_result,
-      Err(IntrospectionError::GraphqlErrors(_)) => {
-        // If the server returned GraphQL execution errors, try again with the June 2018 query.
-        execute_instrospection_query(url, headers, client, SpecificationVersion::June2018.capabilities()).await?
+  use SpecificationVersion::{June2018, October2021, September2025};
+  let mut version = September2025;
+  loop {
+    match execute_introspection_query(url, headers, client, version).await {
+      Ok(data) => return to_sdl(data),
+      Err(IntrospectionError::GraphqlErrors(_)) if version != June2018 => {
+        version = if version == September2025 {
+          October2021
+        } else {
+          June2018
+        };
       }
       Err(error) => return Err(error),
-    };
-
-  Ok(
-    introspection_result
-      .into_schema()
-      .map_err(IntrospectionError::from)?
-      .to_sdl(),
-  )
+    }
+  }
 }
 
-pub async fn execute_instrospection_query(
+fn to_sdl(mut data: IntrospectionQuery) -> Result<String, IntrospectionError> {
+  // Cynic 3.13 discards specifiedByURL in into_schema and expects a quoted SDL literal in its printer.
+  let mut urls: std::collections::HashMap<_, _> = data
+    .introspected_schema
+    .as_mut()
+    .ok_or(IntrospectionError::MissingSchema)?
+    .types
+    .iter_mut()
+    .filter_map(|t| {
+      t.specified_by_url
+        .take()
+        .zip(t.name.as_ref())
+        .map(|(url, name)| (name.clone(), url))
+    })
+    .collect();
+  let mut schema = data.into_schema()?;
+  for ty in &mut schema.types {
+    if let cynic_introspection::Type::Scalar(scalar) = ty
+      && let Some(url) = urls.remove(&scalar.name)
+    {
+      scalar.specified_by_url = Some(apollo_compiler::ast::Value::String(url).serialize().to_string());
+    }
+  }
+  Ok(schema.to_sdl())
+}
+
+fn query(version: SpecificationVersion) -> cynic::Operation<IntrospectionQuery, ()> {
+  let mut operation = IntrospectionQuery::with_capabilities(version.capabilities());
+  if version == SpecificationVersion::September2025 {
+    // Cynic 3.13 requests deprecated arguments but omits the same flag on input fields.
+    operation.query = operation
+      .query
+      .replace("inputFields {", "inputFields(includeDeprecated: true) {");
+  }
+  operation
+}
+
+async fn execute_introspection_query(
   url: &Url,
   headers: &[Header],
   client: &Client,
-  capability_set: CapabilitySet,
+  version: SpecificationVersion,
 ) -> Result<IntrospectionQuery, IntrospectionError> {
   let response = client
     .post(url.clone())
     .headers(headers.iter().cloned().collect::<HeaderMap>())
-    .run_graphql(IntrospectionQuery::with_capabilities(capability_set))
+    .run_graphql(query(version))
     .await
     .map_err(IntrospectionError::from)?;
 
@@ -68,6 +103,34 @@ pub async fn execute_instrospection_query(
   }
 
   response.data.ok_or(IntrospectionError::MissingSchema)
+}
+
+#[test]
+fn preserves_scalar_specification_urls_as_graphql_strings() {
+  let data: IntrospectionQuery = serde_json::from_value(serde_json::json!({"__schema":{
+    "queryType":{"name":"Query"},"mutationType":null,"subscriptionType":null,"directives":[],
+    "types":[{"kind":"SCALAR","name":"Example","description":null,"fields":null,"interfaces":null,
+      "inputFields":null,"possibleTypes":null,"enumValues":null,"isOneOf":null,"specifiedByURL":"https://example.org/spec"}]
+  }})).unwrap();
+  let sdl = to_sdl(data).unwrap();
+  assert!(
+    sdl.contains(r#"scalar Example @specifiedBy(url: "https://example.org/spec")"#),
+    "{sdl}"
+  );
+}
+
+#[test]
+fn modern_introspection_includes_deprecated_inputs_and_one_of() {
+  let modern = query(SpecificationVersion::September2025).query;
+  assert_eq!(modern.matches("args(includeDeprecated: true)").count(), 2);
+  assert!(modern.contains("inputFields(includeDeprecated: true)"));
+  assert!(modern.contains("isOneOf"));
+  for version in [SpecificationVersion::October2021, SpecificationVersion::June2018] {
+    let legacy = query(version).query;
+    assert!(!legacy.contains("inputFields("));
+    assert!(!legacy.contains("args("));
+    assert!(!legacy.contains("isOneOf"));
+  }
 }
 
 /// Errors raised while resolving a schema through GraphQL introspection.

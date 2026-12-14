@@ -1,30 +1,30 @@
 # mockql-cli
 
-The `mockql` command-line binary. A thin, composable layer that decorates any GraphQL
-server with GenAI-powered response mocking via the `@mock` directive.
+The `mockql` binary runs GraphQL operations with `@mock` and inspects schemas.
+This crate handles command-line arguments, files and network connections.
+[`mockql-core`](../mockql-core) handles mocking and runs Rhai scripts.
 
-This crate is deliberately small: it parses arguments, loads a schema, builds a
-provider configuration, and hands everything to [`mockql-core`](../mockql-core), which
-does the real work (planning, prompting, upstream calls, merging). If you want to
-understand *how* mocking happens, read that crate's README. This one is about the
-**surface a user touches**.
+## Subcommands
 
-A CLI is the smallest possible integration surface: any language, agent, script, or
-demo environment can run a process.
+[`main.rs`](src/main.rs) parses the arguments and calls the matching module in [`commands/`](src/commands).
 
-## The three subcommands
+| Subcommand  | What it does |
+|-------------|--------------|
+| `oneshot`   | Runs one GraphQL operation and prints the result to stdout. |
+| `proxy`     | Starts an HTTP server that mocks GraphQL responses and serves GraphiQL. |
+| `schema`    | Prints the schema with `@mock`. Use `--minify` for compact output. |
+| `codemode`  | Starts a stdio MCP server for inspecting a schema with Rhai. |
+| `upgrade`   | Updates the CLI to the latest release. |
 
-`main.rs` defines one `clap` command with three subcommands. Each has its own module
-under `commands/` with an `args.rs` (the flags) and a `mod.rs` (the `exec_*` function).
+`oneshot` and `proxy` use `MockService` and require a provider.
+`schema` and [`codemode`](../../mdbook/src/commands/codemode.md) do not.
 
-| Subcommand    | What it does                                                                     |
-|---------------|----------------------------------------------------------------------------------|
-| **`oneshot`** | Execute a single operation and print the result to stdout                        |
-| **`proxy`**   | Run an HTTP server that mocks GraphQL responses per request (with a GraphiQL UI) |
-| **`schema`**  | Print a schema decorated with the `@mock` directive (optionally minified)        |
+## Code mode
 
-`oneshot` and `proxy` are the same engine wrapped two ways — single-shot vs. long-running. 
-`schema` doesn't execute anything, it's a schema-inspection helper.
+[`codemode/mod.rs`](src/commands/codemode/mod.rs) loads the schema once with the
+[shared schema loader](src/commands/shared/schema_source.rs).
+[`server.rs`](src/commands/codemode/server.rs) keeps one [Rhai sandbox](../mockql-core/src/codemode/execute/mod.rs)
+for the session. [`tools.rs`](src/commands/codemode/tools.rs) defines the MCP tools `search` and `execute`.
 
 ## Glossary
 
@@ -40,22 +40,9 @@ The argument-level vocabulary a user encounters:
 | **Variables**            | Operation variables, read from a JSON file                                                   |
 | **Headers**              | `name:value` pairs forwarded to the upstream GraphQL server                                  |
 
-The shared argument plumbing is the glue worth knowing: it's where CLI flags become the
-`mockql-core` types (`ProviderConfig`, `Header`, `SerializationFormat`, the variables
-map, and the schema-extension payload) — translating user-facing strings into the
-strongly-typed inputs `MockService` expects.
-
-## How a command runs
-
-1. `main.rs` parses args and dispatches to one of `exec_oneshot` / `exec_proxy` /
-   `exec_schema`.
-2. The command loads a schema (`load_schema`), builds a `reqwest::Client`, and — for
-   `oneshot`/`proxy` — turns the chosen transport into a `ProviderConfig` via
-   `TransportArg::into_provider_config`.
-3. It constructs a `MockService` and either calls `execute` once (`oneshot`), serves it
-   over HTTP (`proxy`), or just prints the schema (`schema`).
-4. Errors bubble up as `CliError`; `main` prints them to stderr and returns a non-zero
-   exit code.
+[`commands/shared/`](src/commands/shared) converts flags into `mockql-core` types.
+For example, `TransportArg::into_provider_config` builds the `ProviderConfig` for `oneshot` and `proxy`.
+If a command returns a `CliError`, `main` prints it to stderr and exits with a nonzero status.
 
 ## Install & usage
 

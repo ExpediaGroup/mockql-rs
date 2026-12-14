@@ -37,6 +37,20 @@ static MOCK_DIRECTIVE_DEFINITION: LazyLock<Document> = LazyLock::new(|| {
   .expect("built-in @mock directive definition should parse")
 });
 
+static ONE_OF_DIRECTIVE_DEFINITION: LazyLock<Document> = LazyLock::new(|| {
+  Document::parse("directive @oneOf on INPUT_OBJECT", "one-of.graphql")
+    .expect("standard @oneOf directive definition should parse")
+});
+
+#[cfg(feature = "code-mode")]
+pub(crate) fn is_injected_directive(d: &apollo_compiler::Node<apollo_compiler::ast::DirectiveDefinition>) -> bool {
+  match d.name.as_str() {
+    "mock" => d.location() == MOCK_DIRECTIVE_DEFINITION.definitions[0].location(),
+    "oneOf" => d.location() == ONE_OF_DIRECTIVE_DEFINITION.definitions[0].location(),
+    _ => false,
+  }
+}
+
 /// Errors raised while resolving the active GraphQL schema.
 #[derive(Debug, thiserror::Error)]
 pub enum SchemaLoadError {
@@ -82,16 +96,25 @@ pub async fn load_schema(
 pub fn to_schema_with_mock_directive(sdl: &str) -> Result<Valid<Schema>, SchemaLoadError> {
   let document = Document::parse(sdl, "schema.graphql").map_err(|e| SchemaLoadError::Parse(collect_errors(e)))?;
 
-  let builder = Schema::builder().add_ast(&document);
-  let builder = if document
-    .definitions
-    .iter()
-    .any(|definition| matches!(definition, Definition::DirectiveDefinition(d) if d.name.as_str() == "mock"))
-  {
-    builder
-  } else {
-    builder.add_ast(&MOCK_DIRECTIVE_DEFINITION)
+  let defines = |name: &str| {
+    document
+      .definitions
+      .iter()
+      .any(|d| matches!(d, Definition::DirectiveDefinition(d) if d.name.as_str() == name))
   };
+  let mut builder = Schema::builder().add_ast(&document);
+  if !defines("mock") {
+    builder = builder.add_ast(&MOCK_DIRECTIVE_DEFINITION);
+  }
+  // Apollo 1.32 predates the standard @oneOf directive. Servers may omit its definition.
+  if !defines("oneOf")
+    && document
+      .definitions
+      .iter()
+      .any(|d| matches!(d, Definition::InputObjectTypeDefinition(input) if input.directives.has("oneOf")))
+  {
+    builder = builder.add_ast(&ONE_OF_DIRECTIVE_DEFINITION);
+  }
 
   builder
     .build()
