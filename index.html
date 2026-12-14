@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a688eaba.js";
+            window.path_to_searchindex_js = "searchindex-fb697488.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cec1dfc3.js"></script>
+        <script src="toc-1f2d5a1c.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -182,10 +182,11 @@
                     <main>
                         <h1 id="getting-started"><a class="header" href="#getting-started">Getting Started</a></h1>
 <p>MockQL (<code>mockql</code>) executes GraphQL operations that use <code>@mock</code> to ask an LLM provider for mocked response data. Depending on where <code>@mock</code> appears, MockQL can pass the operation through unchanged, generate the full response, or merge upstream data with mocked fields.</p>
+<p>To find fields in a schema, <a href="commands/codemode.html">build a query for Star Wars characters and their homeworlds</a> with Code Mode.</p>
 <h2 id="command-shape"><a class="header" href="#command-shape">Command Shape</a></h2>
 <pre><code class="language-bash">mockql &lt;oneshot|proxy&gt; [command options] &lt;cli|http&gt; [provider options]
 </code></pre>
-<p><code>cli</code> and <code>http</code> are provider transports used by <code>oneshot</code> and <code>proxy</code>. The <code>schema</code> command does not use a provider.</p>
+<p>For <code>oneshot</code> and <code>proxy</code>, choose <code>cli</code> or <code>http</code> to connect to a provider. <code>schema</code> and <a href="commands/codemode.html"><code>codemode</code></a> need no provider.</p>
 <h2 id="prerequisites"><a class="header" href="#prerequisites">Prerequisites</a></h2>
 <p>Configure one provider transport before running <code>oneshot</code> or <code>proxy</code>. Provider-specific setup lives in <a href="./provider-cli.html">CLI Providers</a> and <a href="./provider-http.html">HTTP Providers</a>.</p>
 <h2 id="first-run"><a class="header" href="#first-run">First Run</a></h2>
@@ -313,6 +314,7 @@ to generate <code>openingCrawl</code> and <code>director</code> for each film us
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
+        <script src="languages-3386441c.js"></script>
 
 
 

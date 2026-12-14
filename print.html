@@ -36,10 +36,10 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a688eaba.js";
+            window.path_to_searchindex_js = "searchindex-fb697488.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cec1dfc3.js"></script>
+        <script src="toc-1f2d5a1c.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -180,10 +180,11 @@
                     <main>
                         <h1 id="getting-started"><a class="header" href="#getting-started">Getting Started</a></h1>
 <p>MockQL (<code>mockql</code>) executes GraphQL operations that use <code>@mock</code> to ask an LLM provider for mocked response data. Depending on where <code>@mock</code> appears, MockQL can pass the operation through unchanged, generate the full response, or merge upstream data with mocked fields.</p>
+<p>To find fields in a schema, <a href="#build-a-graphql-query-with-code-mode">build a query for Star Wars characters and their homeworlds</a> with Code Mode.</p>
 <h2 id="command-shape"><a class="header" href="#command-shape">Command Shape</a></h2>
 <pre><code class="language-bash">mockql &lt;oneshot|proxy&gt; [command options] &lt;cli|http&gt; [provider options]
 </code></pre>
-<p><code>cli</code> and <code>http</code> are provider transports used by <code>oneshot</code> and <code>proxy</code>. The <code>schema</code> command does not use a provider.</p>
+<p>For <code>oneshot</code> and <code>proxy</code>, choose <code>cli</code> or <code>http</code> to connect to a provider. <code>schema</code> and <a href="#build-a-graphql-query-with-code-mode"><code>codemode</code></a> need no provider.</p>
 <h2 id="prerequisites"><a class="header" href="#prerequisites">Prerequisites</a></h2>
 <p>Configure one provider transport before running <code>oneshot</code> or <code>proxy</code>. Provider-specific setup lives in <a href="#cli-providers">CLI Providers</a> and <a href="#http-providers">HTTP Providers</a>.</p>
 <h2 id="first-run"><a class="header" href="#first-run">First Run</a></h2>
@@ -415,6 +416,104 @@ This is ideal for interactive demos or manual testing with tools like GraphiQL, 
 </table>
 </div>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="build-a-graphql-query-with-code-mode"><a class="header" href="#build-a-graphql-query-with-code-mode">Build a GraphQL query with Code Mode</a></h1>
+<p>Build a query that lists the characters in <em>A New Hope</em> and each character’s homeworld. Use the public <a href="https://swapi-graphql.netlify.app/">Star Wars API</a> (SWAPI). You don’t need a schema file or an API token.</p>
+<h2 id="connect-an-mcp-client"><a class="header" href="#connect-an-mcp-client">Connect an MCP client</a></h2>
+<p>Add this server to your MCP client. The client starts <code>mockql codemode</code>, which reads the SWAPI schema once at startup.</p>
+<pre><code class="language-json">{
+	"mcpServers": {
+		"mockql": {
+			"command": "mockql",
+			"args": [
+				"codemode",
+				"--graphql-url",
+				"https://swapi-graphql.netlify.app/graphql"
+			]
+		}
+	}
+}
+</code></pre>
+<p>Call the <code>execute</code> tool with these arguments. The <a href="https://rhai.rs/book/">Rhai</a> script finds query fields with <code>film</code> in their names and returns their types.</p>
+<pre><code class="language-json">{
+	"code": "get_root_fields_by_pattern(\"film\").query.map(|f| [f.name, f.type.text])"
+}
+</code></pre>
+<p>SWAPI returns two matches. Use <code>film</code> for a single film.</p>
+<pre><code class="language-json">{
+	"result": [
+		["allFilms", "FilmsConnection"],
+		["film", "Film"]
+	],
+	"logs": []
+}
+</code></pre>
+<h2 id="from-a-question-to-a-validated-query"><a class="header" href="#from-a-question-to-a-validated-query">From a question to a validated query</a></h2>
+<blockquote>
+<p>Which characters appear in <em>A New Hope</em>, and what are their homeworlds?</p>
+</blockquote>
+<p>The film lists planets and characters separately. To pair each character with their homeworld, select <code>homeworld</code> on the character.</p>
+<pre><code class="language-text">film(filmID: "1")
+├── planetConnection → planets       Planets in the film
+└── characterConnection → characters
+    ├── name                         Character's name
+    └── homeworld → name             Character's homeworld
+</code></pre>
+<h3 id="search-the-schema"><a class="header" href="#search-the-schema">Search the schema</a></h3>
+<p>Pass each script below as the <code>code</code> argument to a separate <code>execute</code> call. An agent can suggest several phrases for the same question. MockQL <a href="#schema-search">ranks the matches locally with BM25</a>.</p>
+<pre><code class="language-rhai">let hits = search_schema(
+	["film characters", "people in a movie", "character homeworld"],
+	#{kinds: ["field"], limit: 10}
+);
+hits.map(|hit| [hit.coordinate, hit.definition.type.named_type])
+</code></pre>
+<p>Look for these pairs in the results. <code>characters</code> returns a list of <code>Person</code> objects. Each <code>Person</code> has a <code>homeworld</code> field of type <code>Planet</code>.</p>
+<pre><code class="language-json">[
+	["FilmCharactersConnection.characters", "Person"],
+	["Person.homeworld", "Planet"],
+	["Film.characterConnection", "FilmCharactersConnection"]
+]
+</code></pre>
+<h3 id="find-the-path-to-each-character"><a class="header" href="#find-the-path-to-each-character">Find the path to each character</a></h3>
+<p>SWAPI calls its query root <code>Root</code>, so <code>Root.film</code> identifies the field we found earlier. Find the shortest path from its return type to <code>Person</code>. A path to <code>Planet</code> would go through <code>planetConnection</code> and skip the characters.</p>
+<pre><code class="language-rhai">let film = resolve_schema_coordinate("Root.film");
+shortest_path(film.type.named_type, "Person")
+</code></pre>
+<p>The result lists the fields to select under <code>film</code>, in order:</p>
+<pre><code class="language-json">[
+	"characterConnection",
+	"characters"
+]
+</code></pre>
+<h3 id="build-and-validate-the-query"><a class="header" href="#build-and-validate-the-query">Build and validate the query</a></h3>
+<p>Start with <code>name</code> and <code>homeworld { name }</code>. Wrap that selection in <code>characters</code>, then in <code>characterConnection</code>. The script reads both names from the path. It supplies <code>filmID: "1"</code> because <code>shortest_path</code> omits arguments.</p>
+<pre><code class="language-rhai">let film = resolve_schema_coordinate("Root.film");
+let path = shortest_path(film.type.named_type, "Person");
+let selection = "name homeworld { name }";
+path.reverse();
+for step in path {
+	selection = `${step} { ${selection} }`;
+}
+let source = `query CharacterHomeworlds {
+	${film.name}(filmID: "1") { title ${selection} }
+}`;
+print_ast(parse(source))
+</code></pre>
+<p><code>parse</code> checks the query against the schema. <code>print_ast</code> returns the query below. Neither function sends the query to SWAPI.</p>
+<pre><code class="language-graphql">query CharacterHomeworlds {
+	film(filmID: "1") {
+		title
+		characterConnection {
+			characters {
+				name
+				homeworld {
+					name
+				}
+			}
+		}
+	}
+}
+</code></pre>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="cli-providers"><a class="header" href="#cli-providers">CLI Providers</a></h1>
 <p><code>mockql</code> can use installed assistant CLIs as LLM backends.</p>
 <h2 id="supported-providers"><a class="header" href="#supported-providers">Supported Providers</a></h2>
@@ -512,6 +611,249 @@ Content-Type: application/json
 }
 </code></pre>
 <p>For the full working specification, see the repository source docs at <a href="https://github.com/ExpediaGroup/mockql-rs/blob/main/docs/mock-specification.md"><code>docs/mock-specification.md</code></a>.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="code-mode-reference"><a class="header" href="#code-mode-reference">Code Mode reference</a></h1>
+<p><code>mockql codemode</code> starts an MCP server over standard input and output. The server loads the schema once at startup. The examples use the <a href="#connect-an-mcp-client">Star Wars API</a>.</p>
+<pre><code class="language-bash">mockql codemode --graphql-url https://swapi-graphql.netlify.app/graphql
+</code></pre>
+<p><code>--help</code> lists the Rhai functions, callback signatures, and read-only properties without loading a schema.</p>
+<pre><code class="language-bash">mockql codemode --help
+</code></pre>
+<h2 id="mcp-tools"><a class="header" href="#mcp-tools">MCP tools</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Tool</th><th>Arguments</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td><code>search</code></td><td><code>{}</code></td><td>Schema counts and the Rhai reference for this session.</td></tr>
+<tr><td><code>execute</code></td><td><code>code</code> and optional <code>text_only</code></td><td>The last expression in the script as <code>result</code> and any <code>print</code> output as <code>logs</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>By default, <code>execute</code> returns both JSON text and <code>structuredContent</code>. With <code>text_only</code> set to <code>true</code>, the response contains only the JSON text.</p>
+<pre><code class="language-json">{
+	"code": "get_root_types()",
+	"text_only": true
+}
+</code></pre>
+<h2 id="field-names-and-signatures"><a class="header" href="#field-names-and-signatures">Field names and signatures</a></h2>
+<p>Pattern searches match part of a name and ignore case. An empty string matches every name. <code>get_type</code> and <code>get_field</code> require an exact, case-sensitive name.</p>
+<pre><code class="language-json">{
+	"code": "get_root_fields_by_pattern(\"film\").query.map(|f| f.signature)"
+}
+</code></pre>
+<p><code>signature</code> includes the field name, arguments, defaults, and return type. This script also returns the first five fields on each return type.</p>
+<pre><code class="language-rhai">get_root_fields_by_pattern("film").query.map(|f| #{
+	field: f.signature,
+	children: get_fields(get_type(f.type.named_type)).extract(0, 5).map(|c| c.signature)
+})
+</code></pre>
+<h2 id="schema-search"><a class="header" href="#schema-search">Schema search</a></h2>
+<p>The first <code>search_schema</code> call builds a Tantivy index in memory. The index covers names, descriptions, and related schema terms. Later calls in the same session reuse it.</p>
+<pre><code class="language-rhai">search_schema("film characters", #{kinds: ["field"], limit: 5})
+</code></pre>
+<p>MockQL ranks matches for each phrase with BM25. It adds the reciprocal ranks across phrases, so a field that ranks well for several phrases gets a higher score. Search runs locally without embeddings or a model call.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Input</th><th>Accepted values</th></tr>
+</thead>
+<tbody>
+<tr><td>Query</td><td>One string or an array of 1 to 8 nonblank phrases. Each phrase accepts up to 500 UTF-8 bytes of plain text.</td></tr>
+<tr><td><code>limit</code></td><td>An integer from 1 to 50. The default is 10.</td></tr>
+<tr><td><code>kinds</code></td><td>A nonempty array of kinds. MockQL filters by kind before ranking. The default includes all kinds.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>search_schema</code> returns an array of <code>SearchResult</code> objects in rank order, or <code>[]</code> if nothing matches. JSON results contain <code>coordinate</code>, <code>kind</code>, and <code>signature</code>. Rhai also exposes <code>name</code>, <code>description</code> when present, and <code>definition</code>.</p>
+<p><code>hit.definition</code> gives the same schema definition as <code>resolve_schema_coordinate(hit.coordinate)</code>.</p>
+<pre><code class="language-rhai">let hits = search_schema("homeworld", #{kinds: ["field"]});
+hits.map(|hit| [hit.coordinate, hit.definition.type.named_type])
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Schema element</th><th>Values for <code>kinds</code></th></tr>
+</thead>
+<tbody>
+<tr><td>Types</td><td><code>scalar</code>, <code>object</code>, <code>interface</code>, <code>union</code>, <code>enum</code>, <code>input_object</code></td></tr>
+<tr><td>Fields and values</td><td><code>field</code>, <code>argument</code>, <code>input_field</code>, <code>enum_value</code></td></tr>
+<tr><td>Directives</td><td><code>directive</code>, <code>directive_argument</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="return-types"><a class="header" href="#return-types">Return types</a></h2>
+<p><code>type.text</code> preserves list and non-null markers. <code>type.named_type</code> strips them. For <code>FilmCharactersConnection.characters</code>, the two values are <code>[Person]</code> and <code>Person</code>.</p>
+<pre><code class="language-rhai">let field = get_field(get_type("FilmCharactersConnection"), "characters");
+let person = get_type(field.type.named_type);
+get_fields(person).extract(0, 5).map(|f| #{ name: f.name, type: f.type.text })
+</code></pre>
+<h2 id="paths-and-references"><a class="header" href="#paths-and-references">Paths and references</a></h2>
+<p><code>get_root_types()</code> returns the name of each root type in the schema. SWAPI calls its query root <code>Root</code> instead of <code>Query</code>.</p>
+<pre><code class="language-rhai">let root = get_root_types().query;
+shortest_path(root, "Film")  // ["film"]
+</code></pre>
+<p><code>shortest_path</code> returns the path with the fewest fields. For ties, it prefers fewer type conditions such as <code>... on Person</code>. The path omits field arguments.</p>
+<p>An interface or union counts as a match if it shares a possible object type with the current selection.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Case</th><th><code>shortest_path</code> result</th></tr>
+</thead>
+<tbody>
+<tr><td>Both names identify the same type</td><td><code>[]</code></td></tr>
+<tr><td>No path connects the types</td><td><code>()</code> in Rhai, <code>null</code> in JSON</td></tr>
+<tr><td>Either name is unknown</td><td>Error</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>get_references</code> lists only direct references. It groups them by <code>fields</code>, <code>arguments</code>, <code>input_fields</code>, and <code>directive_arguments</code>. A field that returns <code>[Person]</code> counts as a reference to <code>Person</code>.</p>
+<pre><code class="language-rhai">get_references("Person").fields.extract(0, 5)
+</code></pre>
+<p><code>resolve_schema_coordinate</code> looks up a definition by its exact location in the schema, such as <code>Root.film(filmID:)</code>. The lookup skips the search index. Invalid or unknown coordinates raise an error.</p>
+<p>The function accepts coordinates for types, fields, arguments, input fields, enum values, directives, and directive arguments.</p>
+<pre><code class="language-rhai">resolve_schema_coordinate("Root.film(filmID:)").type.text  // "ID"
+</code></pre>
+<p><code>get_input_types</code> starts at a field, directive, argument, or input field. It follows required and optional inputs breadth-first, ignoring list and non-null markers. It returns each input object, scalar, and enum once, even when types refer back to each other.</p>
+<pre><code class="language-rhai">get_input_types(resolve_schema_coordinate("Film.characterConnection")).map(|t| t.name)
+</code></pre>
+<h2 id="introspection"><a class="header" href="#introspection">Introspection</a></h2>
+<p><code>get_types()</code> omits introspection types whose names start with <code>__</code>. <code>get_types_by_pattern("")</code> includes them.</p>
+<pre><code class="language-rhai">get_types_by_pattern("__").map(|t| t.name)
+</code></pre>
+<p>Introspection reports directive definitions but not every place the schema applies a directive. Older servers may omit deprecated inputs and <code>@oneOf</code> metadata.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Schema detail</th><th>Source</th></tr>
+</thead>
+<tbody>
+<tr><td><code>is_injected</code></td><td>MockQL supplied the directive definition.</td></tr>
+<tr><td><code>is_builtin</code></td><td>GraphQL defines the directive, such as <code>@oneOf</code>. Its signature may differ from the server’s schema text.</td></tr>
+<tr><td>Descriptions of <code>ID</code>, <code>String</code>, <code>Int</code>, <code>Float</code>, and <code>Boolean</code></td><td>Apollo supplies these descriptions instead of the server.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="operation-validation"><a class="header" href="#operation-validation">Operation validation</a></h2>
+<p><code>validate(source)</code> returns a list of errors or <code>[]</code> for a valid operation. <code>parse(source)</code> runs the same checks and returns a document or throws a detailed error. Neither function sends the operation to the server.</p>
+<pre><code class="language-rhai">validate(`{ film(filmID: "1") { title } }`)  // []
+</code></pre>
+<p>Both functions check literal values, including <code>@oneOf</code> choices. They cannot check variable values that the client supplies at runtime.</p>
+<h2 id="operation-visitors"><a class="header" href="#operation-visitors">Operation visitors</a></h2>
+<p>The callback names select how <code>visit</code> walks a document. A single call cannot mix the two styles.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Callback</th><th>What <code>visit</code> sees</th><th>Return value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Field</code></td><td>Syntax nodes in source order. Each fragment definition appears once.</td><td>A syntax tree or a computed value.</td></tr>
+<tr><td><code>field</code></td><td>Fields with their schema definitions. Each fragment spread expands where it appears.</td><td><code>()</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="syntax-tree-callbacks"><a class="header" href="#syntax-tree-callbacks">Syntax tree callbacks</a></h3>
+<p>GraphQL.js names such as <code>Field</code>, <code>Name</code>, and <code>FragmentDefinition</code> select a depth-first walk of the syntax tree. This example collects each field’s name, alias, and path.</p>
+<pre><code class="language-rhai">let doc = parse(`
+	{ film(filmID: "1") { ...Details } }
+	fragment Details on Film { display: title }
+`);
+let fields = [];
+visit(doc, #{
+	Field: |node, key, parent, path, ancestors| {
+		fields.push([node.name.value, node.alias?.value, path]);
+	}
+});
+fields
+</code></pre>
+<p>Callbacks can omit trailing arguments. At the root, <code>key</code> and <code>parent</code> are <code>()</code>. Both <code>path</code> and <code>ancestors</code> are empty arrays.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Argument</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>node</code></td><td>A GraphQL.js syntax tree node as a map without <code>loc</code>.</td></tr>
+<tr><td><code>key</code></td><td>The property name or array index in <code>parent</code>.</td></tr>
+<tr><td><code>parent</code></td><td>The map or array that contains the node.</td></tr>
+<tr><td><code>path</code></td><td>The keys leading from the root to the node.</td></tr>
+<tr><td><code>ancestors</code></td><td>The maps and arrays above <code>parent</code>, excluding <code>parent</code> itself.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>Field: #{ enter: ..., leave: ... }</code> defines callbacks before and after the children. A handler for a specific kind overrides both top-level callbacks. A top-level callback can test <code>node.kind == Kind.FIELD</code>.</p>
+<p>The optional third argument to <code>visit(root, visitor, visitorKeys)</code> replaces the default child keys for each specified kind.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Return value</th><th>Effect</th></tr>
+</thead>
+<tbody>
+<tr><td><code>()</code></td><td>The walk continues without edits.</td></tr>
+<tr><td><code>false</code> on entry</td><td>The visitor skips the children and the node’s leave callback.</td></tr>
+<tr><td><code>BREAK</code></td><td>The walk stops.</td></tr>
+<tr><td><code>REMOVE</code></td><td>The visitor deletes the node.</td></tr>
+<tr><td>Replacement node</td><td>The visitor walks the replacement’s children.</td></tr>
+<tr><td>Computed value on leave</td><td>The value replaces the subtree in the result.</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="edits-and-validation"><a class="header" href="#edits-and-validation">Edits and validation</a></h3>
+<p>Edits produce a new map, not a validated <code>ExecutableDocument</code>. The original document stays unchanged. <code>print_ast</code> converts a parsed document, a syntax tree map, or a subtree to GraphQL source.</p>
+<p>This script removes <code>id</code>, collects the remaining field names, and checks the edited query with <code>validate</code>.</p>
+<pre><code class="language-rhai">let doc = parse(`{ film(filmID: "1") { title id } }`);
+let edited = visit(doc, #{
+	Field: |node| {
+		if node.name.value == "id" { REMOVE } else { () }
+	}
+});
+let names = [];
+visit(edited, #{ Field: |node| names.push(node.name.value) });
+let source = print_ast(edited);
+#{ names: names, errors: validate(source) }
+</code></pre>
+<pre><code class="language-json">{
+	"result": {
+		"names": ["film", "title"],
+		"errors": []
+	},
+	"logs": []
+}
+</code></pre>
+<h3 id="typed-callbacks"><a class="header" href="#typed-callbacks">Typed callbacks</a></h3>
+<p>Lowercase callbacks are read-only. A <code>field</code> callback receives the parent type, response key, and field definition for each selection.</p>
+<pre><code class="language-rhai">let doc = parse(`
+	{ film(filmID: "1") { ...Details } }
+	fragment Details on Film { display: title }
+`);
+let fields = [];
+visit(doc, #{
+	field: |f| { fields.push([f.parent_type, f.response_key, f.definition.signature]); }
+});
+fields
+</code></pre>
+<p>On entry, <code>false</code> skips a subtree and <code>BREAK</code> stops the walk. On leave, only <code>BREAK</code> affects the walk. A leave callback can end with <code>stack.pop()</code> without changing the result.</p>
+<h2 id="results-and-limits"><a class="header" href="#results-and-limits">Results and limits</a></h2>
+<p><code>execute</code> accepts JSON-compatible results such as <code>f.name</code> or <code>f.signature</code>, not raw GraphQL nodes. If a script fails, <code>execute</code> sets <code>isError</code> to <code>true</code> and returns the error and logs. The session stays open.</p>
+<pre><code class="language-rhai">print("First five fields");
+get_fields(get_type("Film")).extract(0, 5).map(|f| f.signature)
+</code></pre>
+<p>Scripts cannot import files or make network requests. <code>--timeout</code> applies only to schema introspection. <code>search</code> and <code>--help</code> show the active script limits.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Resource</th><th>Limit</th></tr>
+</thead>
+<tbody>
+<tr><td>Script</td><td>MockQL allows 1,000,000 Rhai operations and checks a five-second deadline between operations.</td></tr>
+<tr><td>Call depth</td><td>Debug builds allow 8 calls and release builds allow 64. Closures count toward the limit.</td></tr>
+<tr><td><code>visit</code></td><td>100,000 traversal events per call. GraphQL.js-style AST paths allow 128 steps, including array indices.</td></tr>
+<tr><td><code>print</code></td><td>64 KiB of captured output.</td></tr>
+<tr><td>MCP response</td><td>The result and logs share a 32 KiB limit. Larger responses produce an error instead of a partial result. <code>.extract(offset, count)</code> returns a page of results.</td></tr>
+</tbody>
+</table>
+</div>
 
                     </main>
 
@@ -552,6 +894,7 @@ Content-Type: application/json
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
+        <script src="languages-3386441c.js"></script>
 
         <script>
         window.addEventListener('load', function() {

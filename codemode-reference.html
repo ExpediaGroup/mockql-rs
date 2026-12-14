@@ -1,0 +1,477 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Code Mode - MockQL Rust</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="Directive-driven GraphQL response mocking via @mock">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-fb697488.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-1f2d5a1c.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">MockQL Rust</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/ExpediaGroup/mockql-rs" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/ExpediaGroup/mockql-rs/edit/main/mdbook/src/src/codemode-reference.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <span class=fa-svg id="git-edit-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M421.7 220.3l-11.3 11.3-22.6 22.6-205 205c-6.6 6.6-14.8 11.5-23.8 14.1L30.8 511c-8.4 2.5-17.5 .2-23.7-6.1S-1.5 489.7 1 481.2L38.7 353.1c2.6-9 7.5-17.2 14.1-23.8l205-205 22.6-22.6 11.3-11.3 33.9 33.9 62.1 62.1 33.9 33.9zM96 353.9l-9.3 9.3c-.9 .9-1.6 2.1-2 3.4l-25.3 86 86-25.3c1.3-.4 2.5-1.1 3.4-2l9.3-9.3H112c-8.8 0-16-7.2-16-16V353.9zM453.3 19.3l39.4 39.4c25 25 25 65.5 0 90.5l-14.5 14.5-22.6 22.6-11.3 11.3-33.9-33.9-62.1-62.1L314.3 67.7l11.3-11.3 22.6-22.6 14.5-14.5c25-25 65.5-25 90.5 0z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="code-mode-reference"><a class="header" href="#code-mode-reference">Code Mode reference</a></h1>
+<p><code>mockql codemode</code> starts an MCP server over standard input and output. The server loads the schema once at startup. The examples use the <a href="commands/codemode.html#connect-an-mcp-client">Star Wars API</a>.</p>
+<pre><code class="language-bash">mockql codemode --graphql-url https://swapi-graphql.netlify.app/graphql
+</code></pre>
+<p><code>--help</code> lists the Rhai functions, callback signatures, and read-only properties without loading a schema.</p>
+<pre><code class="language-bash">mockql codemode --help
+</code></pre>
+<h2 id="mcp-tools"><a class="header" href="#mcp-tools">MCP tools</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Tool</th><th>Arguments</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td><code>search</code></td><td><code>{}</code></td><td>Schema counts and the Rhai reference for this session.</td></tr>
+<tr><td><code>execute</code></td><td><code>code</code> and optional <code>text_only</code></td><td>The last expression in the script as <code>result</code> and any <code>print</code> output as <code>logs</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>By default, <code>execute</code> returns both JSON text and <code>structuredContent</code>. With <code>text_only</code> set to <code>true</code>, the response contains only the JSON text.</p>
+<pre><code class="language-json">{
+	"code": "get_root_types()",
+	"text_only": true
+}
+</code></pre>
+<h2 id="field-names-and-signatures"><a class="header" href="#field-names-and-signatures">Field names and signatures</a></h2>
+<p>Pattern searches match part of a name and ignore case. An empty string matches every name. <code>get_type</code> and <code>get_field</code> require an exact, case-sensitive name.</p>
+<pre><code class="language-json">{
+	"code": "get_root_fields_by_pattern(\"film\").query.map(|f| f.signature)"
+}
+</code></pre>
+<p><code>signature</code> includes the field name, arguments, defaults, and return type. This script also returns the first five fields on each return type.</p>
+<pre><code class="language-rhai">get_root_fields_by_pattern("film").query.map(|f| #{
+	field: f.signature,
+	children: get_fields(get_type(f.type.named_type)).extract(0, 5).map(|c| c.signature)
+})
+</code></pre>
+<h2 id="schema-search"><a class="header" href="#schema-search">Schema search</a></h2>
+<p>The first <code>search_schema</code> call builds a Tantivy index in memory. The index covers names, descriptions, and related schema terms. Later calls in the same session reuse it.</p>
+<pre><code class="language-rhai">search_schema("film characters", #{kinds: ["field"], limit: 5})
+</code></pre>
+<p>MockQL ranks matches for each phrase with BM25. It adds the reciprocal ranks across phrases, so a field that ranks well for several phrases gets a higher score. Search runs locally without embeddings or a model call.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Input</th><th>Accepted values</th></tr>
+</thead>
+<tbody>
+<tr><td>Query</td><td>One string or an array of 1 to 8 nonblank phrases. Each phrase accepts up to 500 UTF-8 bytes of plain text.</td></tr>
+<tr><td><code>limit</code></td><td>An integer from 1 to 50. The default is 10.</td></tr>
+<tr><td><code>kinds</code></td><td>A nonempty array of kinds. MockQL filters by kind before ranking. The default includes all kinds.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>search_schema</code> returns an array of <code>SearchResult</code> objects in rank order, or <code>[]</code> if nothing matches. JSON results contain <code>coordinate</code>, <code>kind</code>, and <code>signature</code>. Rhai also exposes <code>name</code>, <code>description</code> when present, and <code>definition</code>.</p>
+<p><code>hit.definition</code> gives the same schema definition as <code>resolve_schema_coordinate(hit.coordinate)</code>.</p>
+<pre><code class="language-rhai">let hits = search_schema("homeworld", #{kinds: ["field"]});
+hits.map(|hit| [hit.coordinate, hit.definition.type.named_type])
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Schema element</th><th>Values for <code>kinds</code></th></tr>
+</thead>
+<tbody>
+<tr><td>Types</td><td><code>scalar</code>, <code>object</code>, <code>interface</code>, <code>union</code>, <code>enum</code>, <code>input_object</code></td></tr>
+<tr><td>Fields and values</td><td><code>field</code>, <code>argument</code>, <code>input_field</code>, <code>enum_value</code></td></tr>
+<tr><td>Directives</td><td><code>directive</code>, <code>directive_argument</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="return-types"><a class="header" href="#return-types">Return types</a></h2>
+<p><code>type.text</code> preserves list and non-null markers. <code>type.named_type</code> strips them. For <code>FilmCharactersConnection.characters</code>, the two values are <code>[Person]</code> and <code>Person</code>.</p>
+<pre><code class="language-rhai">let field = get_field(get_type("FilmCharactersConnection"), "characters");
+let person = get_type(field.type.named_type);
+get_fields(person).extract(0, 5).map(|f| #{ name: f.name, type: f.type.text })
+</code></pre>
+<h2 id="paths-and-references"><a class="header" href="#paths-and-references">Paths and references</a></h2>
+<p><code>get_root_types()</code> returns the name of each root type in the schema. SWAPI calls its query root <code>Root</code> instead of <code>Query</code>.</p>
+<pre><code class="language-rhai">let root = get_root_types().query;
+shortest_path(root, "Film")  // ["film"]
+</code></pre>
+<p><code>shortest_path</code> returns the path with the fewest fields. For ties, it prefers fewer type conditions such as <code>... on Person</code>. The path omits field arguments.</p>
+<p>An interface or union counts as a match if it shares a possible object type with the current selection.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Case</th><th><code>shortest_path</code> result</th></tr>
+</thead>
+<tbody>
+<tr><td>Both names identify the same type</td><td><code>[]</code></td></tr>
+<tr><td>No path connects the types</td><td><code>()</code> in Rhai, <code>null</code> in JSON</td></tr>
+<tr><td>Either name is unknown</td><td>Error</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>get_references</code> lists only direct references. It groups them by <code>fields</code>, <code>arguments</code>, <code>input_fields</code>, and <code>directive_arguments</code>. A field that returns <code>[Person]</code> counts as a reference to <code>Person</code>.</p>
+<pre><code class="language-rhai">get_references("Person").fields.extract(0, 5)
+</code></pre>
+<p><code>resolve_schema_coordinate</code> looks up a definition by its exact location in the schema, such as <code>Root.film(filmID:)</code>. The lookup skips the search index. Invalid or unknown coordinates raise an error.</p>
+<p>The function accepts coordinates for types, fields, arguments, input fields, enum values, directives, and directive arguments.</p>
+<pre><code class="language-rhai">resolve_schema_coordinate("Root.film(filmID:)").type.text  // "ID"
+</code></pre>
+<p><code>get_input_types</code> starts at a field, directive, argument, or input field. It follows required and optional inputs breadth-first, ignoring list and non-null markers. It returns each input object, scalar, and enum once, even when types refer back to each other.</p>
+<pre><code class="language-rhai">get_input_types(resolve_schema_coordinate("Film.characterConnection")).map(|t| t.name)
+</code></pre>
+<h2 id="introspection"><a class="header" href="#introspection">Introspection</a></h2>
+<p><code>get_types()</code> omits introspection types whose names start with <code>__</code>. <code>get_types_by_pattern("")</code> includes them.</p>
+<pre><code class="language-rhai">get_types_by_pattern("__").map(|t| t.name)
+</code></pre>
+<p>Introspection reports directive definitions but not every place the schema applies a directive. Older servers may omit deprecated inputs and <code>@oneOf</code> metadata.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Schema detail</th><th>Source</th></tr>
+</thead>
+<tbody>
+<tr><td><code>is_injected</code></td><td>MockQL supplied the directive definition.</td></tr>
+<tr><td><code>is_builtin</code></td><td>GraphQL defines the directive, such as <code>@oneOf</code>. Its signature may differ from the server’s schema text.</td></tr>
+<tr><td>Descriptions of <code>ID</code>, <code>String</code>, <code>Int</code>, <code>Float</code>, and <code>Boolean</code></td><td>Apollo supplies these descriptions instead of the server.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="operation-validation"><a class="header" href="#operation-validation">Operation validation</a></h2>
+<p><code>validate(source)</code> returns a list of errors or <code>[]</code> for a valid operation. <code>parse(source)</code> runs the same checks and returns a document or throws a detailed error. Neither function sends the operation to the server.</p>
+<pre><code class="language-rhai">validate(`{ film(filmID: "1") { title } }`)  // []
+</code></pre>
+<p>Both functions check literal values, including <code>@oneOf</code> choices. They cannot check variable values that the client supplies at runtime.</p>
+<h2 id="operation-visitors"><a class="header" href="#operation-visitors">Operation visitors</a></h2>
+<p>The callback names select how <code>visit</code> walks a document. A single call cannot mix the two styles.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Callback</th><th>What <code>visit</code> sees</th><th>Return value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Field</code></td><td>Syntax nodes in source order. Each fragment definition appears once.</td><td>A syntax tree or a computed value.</td></tr>
+<tr><td><code>field</code></td><td>Fields with their schema definitions. Each fragment spread expands where it appears.</td><td><code>()</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="syntax-tree-callbacks"><a class="header" href="#syntax-tree-callbacks">Syntax tree callbacks</a></h3>
+<p>GraphQL.js names such as <code>Field</code>, <code>Name</code>, and <code>FragmentDefinition</code> select a depth-first walk of the syntax tree. This example collects each field’s name, alias, and path.</p>
+<pre><code class="language-rhai">let doc = parse(`
+	{ film(filmID: "1") { ...Details } }
+	fragment Details on Film { display: title }
+`);
+let fields = [];
+visit(doc, #{
+	Field: |node, key, parent, path, ancestors| {
+		fields.push([node.name.value, node.alias?.value, path]);
+	}
+});
+fields
+</code></pre>
+<p>Callbacks can omit trailing arguments. At the root, <code>key</code> and <code>parent</code> are <code>()</code>. Both <code>path</code> and <code>ancestors</code> are empty arrays.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Argument</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>node</code></td><td>A GraphQL.js syntax tree node as a map without <code>loc</code>.</td></tr>
+<tr><td><code>key</code></td><td>The property name or array index in <code>parent</code>.</td></tr>
+<tr><td><code>parent</code></td><td>The map or array that contains the node.</td></tr>
+<tr><td><code>path</code></td><td>The keys leading from the root to the node.</td></tr>
+<tr><td><code>ancestors</code></td><td>The maps and arrays above <code>parent</code>, excluding <code>parent</code> itself.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>Field: #{ enter: ..., leave: ... }</code> defines callbacks before and after the children. A handler for a specific kind overrides both top-level callbacks. A top-level callback can test <code>node.kind == Kind.FIELD</code>.</p>
+<p>The optional third argument to <code>visit(root, visitor, visitorKeys)</code> replaces the default child keys for each specified kind.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Return value</th><th>Effect</th></tr>
+</thead>
+<tbody>
+<tr><td><code>()</code></td><td>The walk continues without edits.</td></tr>
+<tr><td><code>false</code> on entry</td><td>The visitor skips the children and the node’s leave callback.</td></tr>
+<tr><td><code>BREAK</code></td><td>The walk stops.</td></tr>
+<tr><td><code>REMOVE</code></td><td>The visitor deletes the node.</td></tr>
+<tr><td>Replacement node</td><td>The visitor walks the replacement’s children.</td></tr>
+<tr><td>Computed value on leave</td><td>The value replaces the subtree in the result.</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="edits-and-validation"><a class="header" href="#edits-and-validation">Edits and validation</a></h3>
+<p>Edits produce a new map, not a validated <code>ExecutableDocument</code>. The original document stays unchanged. <code>print_ast</code> converts a parsed document, a syntax tree map, or a subtree to GraphQL source.</p>
+<p>This script removes <code>id</code>, collects the remaining field names, and checks the edited query with <code>validate</code>.</p>
+<pre><code class="language-rhai">let doc = parse(`{ film(filmID: "1") { title id } }`);
+let edited = visit(doc, #{
+	Field: |node| {
+		if node.name.value == "id" { REMOVE } else { () }
+	}
+});
+let names = [];
+visit(edited, #{ Field: |node| names.push(node.name.value) });
+let source = print_ast(edited);
+#{ names: names, errors: validate(source) }
+</code></pre>
+<pre><code class="language-json">{
+	"result": {
+		"names": ["film", "title"],
+		"errors": []
+	},
+	"logs": []
+}
+</code></pre>
+<h3 id="typed-callbacks"><a class="header" href="#typed-callbacks">Typed callbacks</a></h3>
+<p>Lowercase callbacks are read-only. A <code>field</code> callback receives the parent type, response key, and field definition for each selection.</p>
+<pre><code class="language-rhai">let doc = parse(`
+	{ film(filmID: "1") { ...Details } }
+	fragment Details on Film { display: title }
+`);
+let fields = [];
+visit(doc, #{
+	field: |f| { fields.push([f.parent_type, f.response_key, f.definition.signature]); }
+});
+fields
+</code></pre>
+<p>On entry, <code>false</code> skips a subtree and <code>BREAK</code> stops the walk. On leave, only <code>BREAK</code> affects the walk. A leave callback can end with <code>stack.pop()</code> without changing the result.</p>
+<h2 id="results-and-limits"><a class="header" href="#results-and-limits">Results and limits</a></h2>
+<p><code>execute</code> accepts JSON-compatible results such as <code>f.name</code> or <code>f.signature</code>, not raw GraphQL nodes. If a script fails, <code>execute</code> sets <code>isError</code> to <code>true</code> and returns the error and logs. The session stays open.</p>
+<pre><code class="language-rhai">print("First five fields");
+get_fields(get_type("Film")).extract(0, 5).map(|f| f.signature)
+</code></pre>
+<p>Scripts cannot import files or make network requests. <code>--timeout</code> applies only to schema introspection. <code>search</code> and <code>--help</code> show the active script limits.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Resource</th><th>Limit</th></tr>
+</thead>
+<tbody>
+<tr><td>Script</td><td>MockQL allows 1,000,000 Rhai operations and checks a five-second deadline between operations.</td></tr>
+<tr><td>Call depth</td><td>Debug builds allow 8 calls and release builds allow 64. Closures count toward the limit.</td></tr>
+<tr><td><code>visit</code></td><td>100,000 traversal events per call. GraphQL.js-style AST paths allow 128 steps, including array indices.</td></tr>
+<tr><td><code>print</code></td><td>64 KiB of captured output.</td></tr>
+<tr><td>MCP response</td><td>The result and logs share a 32 KiB limit. Larger responses produce an error instead of a partial result. <code>.extract(offset, count)</code> returns a page of results.</td></tr>
+</tbody>
+</table>
+</div>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="mock-specification.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="mock-specification.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="languages-3386441c.js"></script>
+
+
+
+    </div>
+    </body>
+</html>
