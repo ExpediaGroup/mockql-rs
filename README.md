@@ -36,6 +36,30 @@ Install with Cargo
 cargo install mockql-cli
 ```
 
+## Explore a schema with code mode
+
+`mockql codemode` starts a stdio MCP server. [Configure your MCP client](mdbook/src/commands/codemode.md#connect-an-mcp-client) to launch it with a local schema or a GraphQL endpoint:
+
+```bash
+mockql codemode --schema schema.graphql
+# Or load the schema through introspection:
+mockql codemode --graphql-url https://example.com/graphql
+```
+
+The server loads the schema once and runs Rhai scripts locally without an LLM provider. To list query fields and their return types, call the `execute` tool with:
+
+```json
+{"code":"get_root_fields_by_pattern(\"\").query.map(|f| [f.name, f.type.text])"}
+```
+
+When you don't know the field name, use [local schema search](mdbook/src/codemode-reference.md#schema-search) in `execute`:
+
+```json
+{"code":"search_schema([\"repository forks\", \"fork owners\"], #{kinds: [\"field\"]})"}
+```
+
+Call `search` with `{}` for schema counts and the Rhai reference, or run `mockql codemode --help` for the reference alone.
+
 ## Demo
 
 All use cases below use the public SWAPI GraphQL endpoint at <https://swapi-graphql.netlify.app>.

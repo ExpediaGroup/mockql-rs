@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+mod schema_source;
+
 use crate::CliError;
 use clap::Subcommand;
 use clap::ValueEnum;
@@ -29,6 +31,7 @@ use reqwest::Client;
 use reqwest::Url;
 use reqwest::header::HeaderName;
 use reqwest::header::HeaderValue;
+pub(super) use schema_source::SchemaSource;
 use serde_json_bytes::ByteString;
 use serde_json_bytes::Map;
 use serde_json_bytes::Value;

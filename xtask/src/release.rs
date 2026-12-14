@@ -55,8 +55,8 @@ fn prepare(version: &str) -> Result<()> {
   );
   replace_in_file!(
     "crates/mockql-cli/Cargo.toml",
-    r#"^mockql-core = \{ path = "../mockql-core"(?:, version = "=?[^"]+")? \}"#,
-    format!(r#"mockql-core = {{ path = "../mockql-core", version = "={version}" }}"#)
+    r#"^mockql-core = \{ path = "../mockql-core"(?:, version = "=?[^"]+")?"#,
+    format!(r#"mockql-core = {{ path = "../mockql-core", version = "={version}""#)
   );
 
   let sh = Shell::new()?;

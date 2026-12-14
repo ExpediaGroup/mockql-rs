@@ -25,6 +25,9 @@ humantime = "2.3.0"
 insta = { version = "1.47.2", features = ["glob"] }
 regex = "1.12.3"
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls"] }
+rhai = { version = "1.27.0", features = ["serde"] }
+rmcp = { version = "3.13.0", features = ["transport-io"] }
+tantivy = { version = "0.27", default-features = false, features = ["stemmer"] }
 schemars = { version = "1.2.1", features = ["url2"] }
 serde = { version = "1.0.228", features = ["derive", "rc"] }
 serde_json = { version = "1.0.150", features = ["preserve_order", "float_roundtrip"] }

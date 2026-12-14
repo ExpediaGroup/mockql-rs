@@ -19,6 +19,8 @@
 //! back into standard GraphQL Response.
 #![deny(missing_docs)]
 
+#[cfg(feature = "code-mode")]
+pub mod codemode;
 mod planner;
 
 mod graphql;

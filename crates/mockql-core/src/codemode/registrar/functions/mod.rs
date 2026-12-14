@@ -1,0 +1,68 @@
+// Copyright 2026 Expedia, Inc.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     https://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Each function folder pairs its Rhai registration with its GraphQL implementation.
+
+mod get_directive_definitions_by_pattern;
+mod get_fields;
+mod get_implementations;
+mod get_input_fields;
+mod get_input_types;
+mod get_interfaces;
+mod get_references;
+mod get_root_fields_by_pattern;
+mod get_type;
+mod get_types_by_pattern;
+mod get_values;
+mod parse;
+mod print_ast;
+mod resolve_schema_coordinate;
+mod search_schema;
+mod shortest_path;
+mod utilities;
+mod visit;
+
+pub(in crate::codemode) use visit::kinds as visitor_kinds;
+
+use apollo_compiler::Schema;
+use apollo_compiler::validation::Valid;
+use apollo_compiler::{Name, collections::HashMap, schema::Implementers};
+use rhai::{EvalAltResult, Module};
+use std::cell::OnceCell;
+use std::rc::Rc;
+
+type ScriptResult<T> = Result<T, Box<EvalAltResult>>;
+type ImplementerIndex = OnceCell<HashMap<Name, Implementers>>;
+
+pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
+  get_directive_definitions_by_pattern::register(module, schema);
+  get_fields::register(module);
+  let implementers = Rc::new(ImplementerIndex::new());
+  get_implementations::register(module, schema, Rc::clone(&implementers));
+  get_input_fields::register(module);
+  get_input_types::register(module, schema);
+  get_interfaces::register(module, schema);
+  get_references::register(module, schema);
+  get_root_fields_by_pattern::register(module, schema);
+  get_type::register(module, schema);
+  get_types_by_pattern::register(module, schema);
+  get_values::register(module);
+  parse::register(module, schema);
+  print_ast::register(module);
+  resolve_schema_coordinate::register(module, schema);
+  search_schema::register(module, schema);
+  shortest_path::register(module, schema, implementers);
+  utilities::register(module);
+  visit::register(module);
+}

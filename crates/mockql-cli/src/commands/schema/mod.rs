@@ -18,26 +18,10 @@ pub(crate) use self::args::SchemaArgs;
 use super::super::CliError;
 use mockql_core::MinifyExt;
 use mockql_core::SchemaTypes;
-use mockql_core::load_schema;
-use reqwest::Client;
 
 pub(crate) async fn exec_schema(args: SchemaArgs) -> Result<(), CliError> {
-  let SchemaArgs {
-    minify,
-    schema,
-    graphql_url,
-    headers,
-    timeout,
-  } = args;
-
-  let client = Client::builder()
-    .timeout(timeout)
-    .build()
-    .map_err(|e| CliError::ClientInit(e.to_string()))?;
-
-  let schema = load_schema(schema.as_deref(), graphql_url.as_ref(), &headers, &client).await?;
-
-  if minify {
+  let schema = args.source.load().await?;
+  if args.minify {
     println!("{}", SchemaTypes::new(schema.into_inner().types).minify());
   } else {
     println!("{}", schema.serialize());

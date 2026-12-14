@@ -2,13 +2,15 @@
 
 MockQL (`mockql`) executes GraphQL operations that use `@mock` to ask an LLM provider for mocked response data. Depending on where `@mock` appears, MockQL can pass the operation through unchanged, generate the full response, or merge upstream data with mocked fields.
 
+To find fields in a schema, [build a query for Star Wars characters and their homeworlds](commands/codemode.md) with Code Mode.
+
 ## Command Shape
 
 ```bash
 mockql <oneshot|proxy> [command options] <cli|http> [provider options]
 ```
 
-`cli` and `http` are provider transports used by `oneshot` and `proxy`. The `schema` command does not use a provider.
+For `oneshot` and `proxy`, choose `cli` or `http` to connect to a provider. `schema` and [`codemode`](commands/codemode.md) need no provider.
 
 ## Prerequisites
 
