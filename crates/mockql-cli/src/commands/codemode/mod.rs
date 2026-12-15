@@ -13,9 +13,11 @@
 // limitations under the License.
 
 //! Serve a single GraphQL schema over MCP stdio.
+//! `server` handles the protocol, `tools` runs scripts, and `skill` serves the embedded instructions.
 
 mod args;
 mod server;
+mod skill;
 mod tools;
 
 pub(crate) use self::args::CodeModeArgs;
