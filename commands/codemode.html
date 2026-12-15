@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-fce43765.js";
+            window.path_to_searchindex_js = "../searchindex-d1098e92.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-1f2d5a1c.js"></script>
@@ -223,9 +223,9 @@
     └── homeworld → name             Character's homeworld
 </code></pre>
 <h3 id="search-the-schema"><a class="header" href="#search-the-schema">Search the schema</a></h3>
-<p>Pass each script below as the <code>code</code> argument to a separate <code>execute</code> call. An agent can suggest several phrases for the same question. MockQL <a href="../codemode-reference.html#schema-search">ranks the matches locally with BM25</a>.</p>
+<p>Pass each script below as the <code>code</code> argument to a separate <code>execute</code> call. Start with one question so MockQL can <a href="../codemode-reference.html#schema-search">rank related fields together</a>.</p>
 <pre><code class="language-rhai">let hits = search_schema(
-	["film characters", "people in a movie", "character homeworld"],
+	"What are the homeworlds of the characters in a film?",
 	#{kinds: ["field"], limit: 10}
 );
 hits.map(|hit| [hit.coordinate, hit.definition.type.named_type])
