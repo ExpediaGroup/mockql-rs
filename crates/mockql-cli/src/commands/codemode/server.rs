@@ -44,7 +44,7 @@ impl ServerHandler for Server {
       .enable_skills()
       .build();
     ServerConfig::new(capabilities)
-      .with_server_info(Implementation::new("mockql", env!("CARGO_PKG_VERSION")))
+      .with_server_info(Implementation::new(env!("CARGO_BIN_NAME"), env!("CARGO_PKG_VERSION")))
       .with_instructions(
         "Use execute directly to inspect the GraphQL schema. Call search only if you need the full Rhai API.",
       )
