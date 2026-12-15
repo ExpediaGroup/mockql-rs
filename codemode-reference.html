@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-fb697488.js";
+            window.path_to_searchindex_js = "searchindex-31d6f59f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-1f2d5a1c.js"></script>
@@ -187,6 +187,9 @@
 <p><code>--help</code> lists the Rhai functions, callback signatures, and read-only properties without loading a schema.</p>
 <pre><code class="language-bash">mockql codemode --help
 </code></pre>
+<h2 id="code-mode-skill"><a class="header" href="#code-mode-skill">Code Mode skill</a></h2>
+<p>Clients that support <a href="https://modelcontextprotocol.io/extensions/skills/overview">Skills over MCP</a> can load the <code>codemode</code> skill from the server. If your client uses the server name <code>mockql</code> as a namespace, look for <code>mockql:codemode</code>.</p>
+<p>The skill teaches the agent to combine schema lookups in one Rhai script, supply search hints, and validate operations locally. It ships with the CLI. Clients without skill support can still call both tools directly.</p>
 <h2 id="mcp-tools"><a class="header" href="#mcp-tools">MCP tools</a></h2>
 <div class="table-wrapper">
 <table>
