@@ -19,8 +19,7 @@ use crate::CliError;
 use apollo_compiler::Schema;
 use apollo_compiler::validation::Valid;
 use clap::Args;
-use mockql_core::Header;
-use mockql_core::load_schema;
+use mockql_core::{Header, SchemaLoadError, load_schema_from_file, load_schema_from_url};
 use reqwest::Client;
 use reqwest::Url;
 use std::path::PathBuf;
@@ -32,34 +31,44 @@ pub(crate) struct SchemaSource {
   #[arg(long, required_unless_present = "graphql_url", conflicts_with = "graphql_url")]
   schema: Option<PathBuf>,
 
-  /// GraphQL server URL used for schema introspection.
+  /// GraphQL server URL for introspection and, in Code Mode, live queries.
   #[arg(long, required_unless_present = "schema", value_parser = clap::value_parser!(Url))]
   graphql_url: Option<Url>,
 
-  /// Headers to include in the introspection query, specify as `name:value`, repeat the flag for multiple headers.
+  /// Headers sent with each GraphQL request. Repeat `--header name:value` for multiple headers.
   #[arg(long = "header", value_parser = parse_header, requires = "graphql_url", conflicts_with = "schema")]
   headers: Vec<Header>,
 
-  /// Timeout for introspection query, e.g. `30s` or `2m`.
+  /// HTTP request timeout, e.g. `30s` or `2m`.
   #[arg(long, default_value = "1m", value_parser = humantime::parse_duration)]
   timeout: Duration,
 }
 
+pub(in crate::commands) struct Endpoint {
+  pub(in crate::commands) client: Client,
+  pub(in crate::commands) url: Url,
+  pub(in crate::commands) headers: Vec<Header>,
+}
+
 impl SchemaSource {
-  pub(crate) async fn load(self) -> Result<Valid<Schema>, CliError> {
+  pub(in crate::commands) async fn load(self) -> Result<(Valid<Schema>, Option<Endpoint>), CliError> {
+    if let Some(path) = self.schema {
+      return Ok((load_schema_from_file(&path)?, None));
+    }
+    let url = self.graphql_url.ok_or(SchemaLoadError::MissingGraphQLUrl)?;
     let client = Client::builder()
       .timeout(self.timeout)
       .build()
       .map_err(|e| CliError::ClientInit(e.to_string()))?;
-    Ok(
-      load_schema(
-        self.schema.as_deref(),
-        self.graphql_url.as_ref(),
-        &self.headers,
-        &client,
-      )
-      .await?,
-    )
+    let schema = load_schema_from_url(&url, &self.headers, &client).await?;
+    Ok((
+      schema,
+      Some(Endpoint {
+        client,
+        url,
+        headers: self.headers,
+      }),
+    ))
   }
 }
 

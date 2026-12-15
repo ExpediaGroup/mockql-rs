@@ -24,6 +24,11 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
   FuncRegistration::new("get_directive_definitions_by_pattern")
     .in_global_namespace()
     .with_params_info(["pattern: String", "[DirectiveDefinition]"])
+    .with_comments([
+      "/// Find directive definitions by name. URL introspection omits custom directive applications.",
+      "/// .is_builtin means standard GraphQL (including oneOf); built-in signatures may be normalized.",
+      "/// .is_injected means supplied by MockQL, e.g. @mock when absent.",
+    ])
     .set_into_module(module, move |pattern: &str| {
       definition::get_directive_definitions_by_pattern(&schema, pattern)
     });

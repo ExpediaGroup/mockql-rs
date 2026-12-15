@@ -20,7 +20,7 @@ use mockql_core::MinifyExt;
 use mockql_core::SchemaTypes;
 
 pub(crate) async fn exec_schema(args: SchemaArgs) -> Result<(), CliError> {
-  let schema = args.source.load().await?;
+  let (schema, _) = args.source.load().await?;
   if args.minify {
     println!("{}", SchemaTypes::new(schema.into_inner().types).minify());
   } else {

@@ -58,7 +58,9 @@ When you don't know the field name, use [local schema search](mdbook/src/codemod
 {"code":"search_schema([\"repository forks\", \"fork owners\"], #{kinds: [\"field\"]})"}
 ```
 
-Call `search` with `{}` for schema counts and the Rhai reference, or run `mockql codemode --help` for the reference alone.
+Call `search` with `{}` for schema counts and the Rhai reference.
+
+Use `validate_request(#{query: source, variables: #{id: "1"}})` to check inputs offline. With `--graphql-url`, pass the same map to `execute_operation(request)` to [run a live query](mdbook/src/codemode-reference.md#live-operations). Mutations require `--allow-mutations`. `--schema` stays offline.
 
 ## Demo
 

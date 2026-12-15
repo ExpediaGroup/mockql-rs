@@ -13,15 +13,15 @@ calls into this crate.
 
 Enable the `code-mode` feature to inspect a validated schema without `MockService`.
 The [Code Mode glossary](../mockql-cli/src/commands/codemode/GLOSSARY.md) distinguishes schema coordinates, definitions, and search results.
-Create one `CodeMode` per schema and call `execute` for each script.
-The [Rhai sandbox](src/codemode/execute/mod.rs) resets variables, logs and execution limits on every call.
+Create one `ScriptRuntime` per schema and call `execute` for each script.
+The [Rhai sandbox](src/codemode/tools/execute/mod.rs) resets variables, logs and execution limits on every call.
 The first [`search_schema` call](../../mdbook/src/codemode-reference.md#schema-search) builds a local Tantivy index of GraphQL coordinates. The engine reuses that index across scripts.
 
 The [registrar](src/codemode/registrar/mod.rs) builds the Rhai module.
 
 - In [`functions/`](src/codemode/registrar/functions), each folder pairs a Rhai registration in `mod.rs` with its implementation in `definition.rs`. For example, see [`get_fields/`](src/codemode/registrar/functions/get_fields). Small predicates share `utilities.rs`.
 - In [`types/`](src/codemode/registrar/types), each type has its own file under `schema/`, `executable/`, `shared/` or `projections/`. Register getters with `FuncRegistration::new_getter`.
-- CLI help and MCP `search` use the same [reference](src/codemode/metadata/mod.rs). It reads getter metadata without loading a schema. When adding a function, update the reference too. A test compares the documented names with Rhai's registrations.
+- MCP `search` generates the [reference](src/codemode/tools/search/mod.rs) from Rhai registrations. Keep each function's signature and description together with `.with_params_info(...)` and `.with_comments(...)`.
 
 ### Following a schema search
 
@@ -33,7 +33,7 @@ Start in [`search_schema/`](src/codemode/registrar/functions/search_schema). `mo
 
 Only the final matches need a [coordinate lookup](src/codemode/registrar/functions/resolve_schema_coordinate/definition.rs).
 The [search result projection](src/codemode/registrar/types/projections/search_result.rs) keeps the definition available to the script.
-When the script returns a result, the [executor](src/codemode/execute/mod.rs) serializes only its coordinate, kind, and signature.
+When the script returns a result, the [executor](src/codemode/tools/execute/mod.rs) serializes only its coordinate, kind, and signature.
 
 ## The request lifecycle
 

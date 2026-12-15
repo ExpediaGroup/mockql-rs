@@ -25,10 +25,19 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
   FuncRegistration::new("get_root_types")
     .in_global_namespace()
     .with_params_info(["Map"])
+    .with_comments([
+      "/// Map the operation kinds present in the schema to root type names, e.g. get_root_types().query.",
+    ])
     .set_into_module(module, move || roots.clone());
   FuncRegistration::new("get_root_fields_by_pattern")
     .in_global_namespace()
     .with_params_info(["pattern: String", "RootFields"])
+    .with_comments([
+      "/// Match root fields by name. Read roots.query or roots[\"query\"], likewise mutation and subscription.",
+      "/// Example: get_root_fields_by_pattern(\"trip\").query.map(|f| #{",
+      "///   field: f.signature, children: get_fields(get_type(f.type.named_type)).extract(0, 5).map(|c| c.signature)",
+      "/// })",
+    ])
     .set_into_module(module, move |pattern: &str| {
       definition::get_root_fields_by_pattern(&schema, pattern)
     });

@@ -5,7 +5,7 @@
 ## Workspace Layout
 
 - `crates/mockql-core/` — library: planning, prompts, upstream, providers, merge
-  - `src/codemode/` — read-only schema exploration. See the [Code Mode glossary](crates/mockql-cli/src/commands/codemode/GLOSSARY.md).
+  - `src/codemode/` — schema exploration and optional GraphQL execution. See the [Code Mode glossary](crates/mockql-cli/src/commands/codemode/GLOSSARY.md).
     Start at `registrar/functions/search_schema/definition.rs` for ranked search.
     `registrar/mod.rs` defines search kinds and limits shared with the generated reference.
     `registrar/types/projections/search_result.rs` defines the script and JSON views.

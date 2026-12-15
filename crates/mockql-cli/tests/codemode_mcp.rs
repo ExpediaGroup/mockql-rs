@@ -23,16 +23,25 @@ use std::time::Duration;
 use tokio::process::Command;
 
 async fn with_server(version: ProtocolVersion, check: impl AsyncFnOnce(&Peer<RoleClient>)) {
+  let schema = tempfile::NamedTempFile::new().unwrap();
+  std::fs::write(
+    schema.path(),
+    "type Query { hello: String! myTrips(first: Int = 3): [Trip!]! } type Trip { id: ID! }",
+  )
+  .unwrap();
+  let path = schema.path().to_owned();
+  with_args(version, &["--schema", path.to_str().unwrap()], async move |client| {
+    schema.close().unwrap();
+    check(client).await;
+  })
+  .await;
+}
+
+async fn with_args(version: ProtocolVersion, args: &[&str], check: impl AsyncFnOnce(&Peer<RoleClient>)) {
   tokio::time::timeout(Duration::from_secs(15), async {
-    let schema = tempfile::NamedTempFile::new().unwrap();
-    std::fs::write(
-      schema.path(),
-      "type Query { hello: String! myTrips(first: Int = 3): [Trip!]! } type Trip { id: ID! }",
-    )
-    .unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_mockql"))
-      .args(["codemode", "--schema"])
-      .arg(schema.path())
+      .arg("codemode")
+      .args(args)
       .stdin(Stdio::piped())
       .stdout(Stdio::piped())
       .kill_on_drop(true)
@@ -52,7 +61,6 @@ async fn with_server(version: ProtocolVersion, check: impl AsyncFnOnce(&Peer<Rol
       .await
       .unwrap();
     assert_eq!(client.peer_info().unwrap().protocol_version, version);
-    schema.close().unwrap();
 
     check(&client).await;
 
@@ -156,12 +164,24 @@ async fn legacy_clients_get_resource_not_found_for_unknown_uris() {
 async fn stdio_server_reuses_schema_but_isolates_scripts() {
   with_server(ProtocolVersion::V_2025_06_18, async |client| {
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), 2);
+    let mut names: Vec<_> = tools.iter().map(|t| t.name.as_ref()).collect();
+    names.sort_unstable();
+    assert_eq!(names, ["execute", "search"]);
     let tool = tools.iter().find(|t| t.name == "execute").unwrap();
     assert_eq!(tool.annotations.as_ref().unwrap().open_world_hint, Some(false));
     let execute = |code: &str| {
       CallToolRequestParams::new("execute").with_arguments([("code".into(), json!(code))].into_iter().collect())
     };
+    let offline = client
+      .call_tool(execute(r#"execute_operation(#{query:"{hello}"})"#))
+      .await
+      .unwrap();
+    assert!(
+      offline.structured_content.unwrap()["error"]
+        .as_str()
+        .unwrap()
+        .contains("not configured")
+    );
     // A client with only tools/list can run the example without calling search first.
     let description = tool.description.as_deref().unwrap();
     let example = description
@@ -176,8 +196,9 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
     let reference = client.call_tool(CallToolRequestParams::new("search")).await.unwrap();
     let text = &reference.content[0].as_text().unwrap().text;
     assert!(text.contains("2 query, 0 mutation, 0 subscription fields"));
-    assert!(text.contains("get_type(name)"));
-    assert!(text.contains("search_schema(query, options)"));
+    assert!(text.contains("get_type(name: String) -> ExtendedType"));
+    assert!(text.contains("search_schema(query: String|[String]) -> [SearchResult]"));
+    assert!(text.contains("search_schema(query: String|[String], options: Map) -> [SearchResult]"));
     let local = client
       .call_tool(execute(r#"search_schema(["journey", "my trips"], #{kinds:["field"]})"#))
       .await
@@ -238,6 +259,113 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
 }
 
 #[tokio::test]
+async fn codemode_executes_validated_operations_at_the_introspection_endpoint() {
+  use apollo_compiler::{ExecutableDocument, Schema, introspection, validation::Valid};
+  use axum::{Json, Router, http::HeaderMap, routing::post};
+  use serde_json::Value;
+
+  async fn graphql(headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, axum::http::StatusCode> {
+    assert_eq!(headers["x-client"], "codemode");
+    let source = body["query"].as_str().unwrap();
+    if source.contains("__schema") {
+      let schema = Schema::parse_and_validate(
+        "type Query { echo(n: Int!): Int } type Mutation { reset: Boolean } type Subscription { event: String }",
+        "test.graphql",
+      )
+      .unwrap();
+      let doc = match ExecutableDocument::parse_and_validate(&schema, source, "introspection.graphql") {
+        Ok(doc) => doc,
+        Err(err) => return Ok(Json(json!({"errors":[{"message":err.to_string()}]}))),
+      };
+      let result = introspection::partial_execute(
+        &schema,
+        &schema.implementers_map(),
+        &doc,
+        doc.operations.get(None).unwrap(),
+        &Valid::assume_valid(Default::default()),
+      )
+      .unwrap();
+      return Ok(Json(json!(result)));
+    }
+    if body["operationName"] == "Reset" {
+      return Ok(Json(json!({"data":{"reset":true}})));
+    }
+    if source == "{echo(n:0)}" {
+      return Err(axum::http::StatusCode::SERVICE_UNAVAILABLE);
+    }
+    Ok(Json(
+      json!({"data":{"echo":body["variables"]["n"]}, "errors":[{"message":"partial"}], "extensions":{"op":body["operationName"]}}),
+    ))
+  }
+
+  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+  let url = format!("http://{}/graphql", listener.local_addr().unwrap());
+  tokio::spawn(async move {
+    axum::serve(listener, Router::new().route("/graphql", post(graphql)))
+      .await
+      .unwrap()
+  });
+  let mut args = vec!["--graphql-url", &url, "--header", "x-client:codemode"];
+  for mutations in [false, true] {
+    if mutations {
+      args.push("--allow-mutations");
+    }
+    with_args(ProtocolVersion::V_2025_06_18, &args, async |client| {
+      let tools = client.list_all_tools().await.unwrap();
+      let hints = tools
+        .iter()
+        .find(|t| t.name == "execute")
+        .unwrap()
+        .annotations
+        .as_ref()
+        .unwrap();
+      assert_eq!(hints.open_world_hint, Some(true));
+      assert_eq!(hints.read_only_hint, Some(!mutations));
+      let run = async |code: &str| {
+        let request =
+          CallToolRequestParams::new("execute").with_arguments([("code".into(), json!(code))].into_iter().collect());
+        client.call_tool(request).await.unwrap().structured_content.unwrap()
+      };
+      let source = "query Echo($n: Int!) {echo(n:$n)} mutation Reset {reset}";
+      let result = run(&format!(
+        r#"execute_operation(#{{query:`{source}`, variables:#{{n:7}}, operationName:"Echo"}})"#
+      ))
+      .await;
+      assert_eq!(
+        result["result"],
+        json!({"data":{"echo":7},"errors":[{"message":"partial"}],"extensions":{"op":"Echo"}}),
+        "{result}"
+      );
+      assert_eq!(
+        run(r#"execute_operation(#{query:`query($n:Int!){echo(n:$n)}`, variables:#{n:3}}).data.echo"#).await["result"],
+        3
+      );
+      let reset_request = format!(r#"#{{query:`{source}`, operationName:"Reset"}}"#);
+      assert_eq!(
+        run(&format!("validate_request({reset_request})")).await["result"],
+        json!([])
+      );
+      let reset = run(&format!("execute_operation({reset_request})")).await;
+      if mutations {
+        assert_eq!(reset["result"]["data"]["reset"], true);
+      } else {
+        assert!(reset["error"].as_str().unwrap().contains("Mutations are disabled"));
+      }
+      for (doc, error) in [
+        (source, "operationName"),
+        ("{unknown}", "unknown"),
+        ("subscription {event}", "Subscriptions"),
+        ("{echo(n:0)}", "503"),
+      ] {
+        let reply = run(&format!("execute_operation(#{{query:`{doc}`}})")).await;
+        assert!(reply["error"].as_str().unwrap().contains(error), "{reply}");
+      }
+    })
+    .await;
+  }
+}
+
+#[tokio::test]
 async fn codemode_keeps_discovery_local() {
   let help = Command::new(env!("CARGO_BIN_EXE_mockql"))
     .args(["codemode", "--help"])
@@ -246,6 +374,5 @@ async fn codemode_keeps_discovery_local() {
     .unwrap();
   assert!(help.status.success());
   let text = String::from_utf8(help.stdout).unwrap();
-  assert!(text.contains("search_schema(query)"));
   assert!(!text.contains("--semantic-search"));
 }

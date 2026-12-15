@@ -12,13 +12,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{CodeMode, Output};
+use super::{ScriptOutput, ScriptRuntime};
 use crate::to_schema_with_mock_directive;
 use serde_json::json;
 
-fn run(code: &str) -> Output {
-  let schema = to_schema_with_mock_directive(include_str!("../../graphql/schema.graphql")).unwrap();
-  CodeMode::new(schema).execute(code)
+fn run(code: &str) -> ScriptOutput {
+  let schema = to_schema_with_mock_directive(include_str!("../../../graphql/schema.graphql")).unwrap();
+  ScriptRuntime::new(schema).execute(code)
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn get_types_excludes_only_introspection_and_preserves_wildcard_search() {
 #[test]
 fn missing_defaults_are_null_but_explicit_null_is_a_graphql_value() {
   let schema = to_schema_with_mock_directive("type Query { test(a: Int, b: Int = null): Int }").unwrap();
-  let output = CodeMode::new(schema).execute(
+  let output = ScriptRuntime::new(schema).execute(
     r#"
     let args = get_field(get_type("Query"), "test").arguments;
     let vars = parse(`query Q($a: Int, $b: Int = null) { test(a: $a, b: $b) }`).operations[0].variables;
@@ -120,7 +120,7 @@ fn custom_roots_expose_metadata_and_input_defaults() {
   "#,
   )
   .unwrap();
-  let result = CodeMode::new(schema).execute(
+  let result = ScriptRuntime::new(schema).execute(
     r#"
     let f = get_root_fields_by_pattern("").query[0];
     let arg = get_field(get_type("Catalog"), f.name).arguments[0];
@@ -152,7 +152,7 @@ fn indexes_root_groups_by_operation_kind_and_identifies_one_of_inputs() {
   let schema =
     to_schema_with_mock_directive("input Choice @oneOf { id: ID label: String } type Query { find(by: Choice): ID }")
       .unwrap();
-  let mut mode = CodeMode::new(schema);
+  let mut mode = ScriptRuntime::new(schema);
   let result = mode.execute(
     r#"let roots=get_root_fields_by_pattern(""); let f=roots[get_root_types().keys()[0]][0];
     [f.name, get_type(f.arguments[0].type.named_type).is_one_of, get_type("ID").is_one_of, roots["mutation"].len()]"#,
@@ -170,7 +170,7 @@ fn indexes_root_groups_by_operation_kind_and_identifies_one_of_inputs() {
 #[test]
 fn standard_directive_names_and_recovery_hints_are_unambiguous() {
   let schema = to_schema_with_mock_directive("directive @oneOf on INPUT_OBJECT type Query { hello: String }").unwrap();
-  let result = CodeMode::new(schema)
+  let result = ScriptRuntime::new(schema)
     .execute(r#"let d=get_directive_definitions_by_pattern("oneOf")[0]; [d.is_builtin,d.is_injected]"#);
   assert_eq!(result.result.unwrap(), json!([true, false]));
   for (code, expected) in [
@@ -294,7 +294,7 @@ fn print_ast_keeps_block_strings_and_escapes_control_characters() {
 #[test]
 fn print_ast_preserves_definition_order_and_operation_kinds() {
   let schema=to_schema_with_mock_directive("input Input { n: Int } type Query { q: Int } type Mutation { m(items: [Input]): Int } type Subscription { s: Int }").unwrap();
-  let mut engine = CodeMode::new(schema);
+  let mut engine = ScriptRuntime::new(schema);
   for src in [
     "query @mock { ... { q } }",
     "fragment F on Mutation { m(items: [{}]) } mutation M { ...F } subscription S { s }",
@@ -309,7 +309,7 @@ fn print_ast_preserves_definition_order_and_operation_kinds() {
 #[test]
 fn print_ast_preserves_literal_values_directives_and_wrapped_types() {
   let schema = to_schema_with_mock_directive("enum Sort { ASC DESC } input Options { text: String, sort: Sort, flag: Boolean, score: Float, n: Int } type Query { search(filters: [[Options!]!]!): String }").unwrap();
-  let result = CodeMode::new(schema).execute(r#"
+  let result = ScriptRuntime::new(schema).execute(r#"
     let doc = parse(`query Q($fs: [[Options!]!]! = [[{text:"a\"b\\c\n",sort:DESC,flag:false,score:-1.25e+4,n:-2},{text:null}]]) { ... on Query { search(filters: $fs) @skip(if: false) } }`);
     let ast = visit(doc, #{});
     let printed = print_ast(ast);
@@ -415,7 +415,7 @@ fn syntax_visitor_exposes_variable_types_and_nested_literal_keys() {
     "input Filter { count: Int, enabled: Boolean } type Query { items(by: [Filter!]!): ID }",
   )
   .unwrap();
-  let result = CodeMode::new(schema).execute(
+  let result = ScriptRuntime::new(schema).execute(
     r#"
     let doc=parse(`query Q($f:[Filter!]! = [{count:2,enabled:true}]) { items(by:$f) }`);
     let kinds=[]; let values=[];
@@ -514,7 +514,7 @@ fn search_schema_returns_native_definitions_and_compact_json() {
   "#,
   )
   .unwrap();
-  let mut mode = CodeMode::new(schema);
+  let mut mode = ScriptRuntime::new(schema);
   let result = mode
     .execute(
       r#"
@@ -557,7 +557,7 @@ fn search_schema_round_trips_all_coordinate_kinds_and_excludes_injected_definiti
   "#,
   )
   .unwrap();
-  let mut engine = CodeMode::new(schema);
+  let mut engine = ScriptRuntime::new(schema);
   let cases = [
     ("Timestamp", "scalar"),
     ("User", "object"),
@@ -608,7 +608,7 @@ fn search_schema_caps_results_and_rejects_invalid_options() {
     .collect::<Vec<_>>()
     .join(" ");
   let schema = to_schema_with_mock_directive(&format!("type Query {{ {fields} }}")).unwrap();
-  let mut engine = CodeMode::new(schema);
+  let mut engine = ScriptRuntime::new(schema);
   let counts =
     engine.execute(r#"[search_schema("record").len(), search_schema(["record", "record"], #{limit:50}).len()]"#);
   assert_eq!(counts.result.unwrap(), json!([10, 50]));
@@ -650,7 +650,7 @@ fn coordinates_resolve_to_native_definitions_and_invert_references() {
   "#,
   )
   .unwrap();
-  let mut engine = CodeMode::new(schema);
+  let mut engine = ScriptRuntime::new(schema);
   let result = engine.execute(
     r#"
     let r = get_references("Mode");
@@ -696,7 +696,7 @@ fn input_types_accepts_directives_and_individual_input_coordinates() {
     type Query implements Catalog { search(by: Filter): ID }",
   )
   .unwrap();
-  let mut engine = CodeMode::new(schema);
+  let mut engine = ScriptRuntime::new(schema);
   let output = engine.execute(
     r#"
     ["@pick", "@pick(filter:)", "Filter.child", "Catalog.search(by:)", "@skip(if:)"].map(|c|
@@ -733,7 +733,7 @@ fn input_types_unwrap_and_deduplicate_recursive_arguments_in_breadth_first_order
   ",
   )
   .unwrap();
-  let result = CodeMode::new(schema).execute(
+  let result = ScriptRuntime::new(schema).execute(
     r#"
     [get_input_types(resolve_schema_coordinate("Query.search")).map(|t| t.name),
      get_input_types(get_field(get_type("Query"), "ping")),
@@ -753,7 +753,7 @@ fn references_unwrap_lists_and_group_direct_coordinates_without_leaking_mutation
     type Query { ids(values: [ID!], filter: Filter): [ID!]! } input Filter { id: ID } type Unused { ok: Boolean }",
   )
   .unwrap();
-  let mut mode = CodeMode::new(schema);
+  let mut mode = ScriptRuntime::new(schema);
   let output = mode.execute(
     r#"let r = get_references("ID"); r.fields.clear(); [get_references("ID"), get_references("Unused").fields]"#,
   );
@@ -776,7 +776,7 @@ fn shortest_path_counts_fields_not_fragments_and_handles_cycles() {
     type Other { next: Other }",
   )
   .unwrap();
-  let mut mode = CodeMode::new(schema);
+  let mut mode = ScriptRuntime::new(schema);
   let answer = mode.execute(
     r#"[shortest_path("Root","Item"), shortest_path("Node","Item"),
      shortest_path("Other","Root"), shortest_path("Item","Item")]"#,
@@ -796,7 +796,7 @@ fn shortest_path_prefers_a_direct_field_over_an_equally_short_refinement() {
     type Item implements Node { id: ID! } type Other { name: String }",
   )
   .unwrap();
-  let result = CodeMode::new(schema).execute(r#"[shortest_path("Query","Node"),shortest_path("Query","Other")]"#);
+  let result = ScriptRuntime::new(schema).execute(r#"[shortest_path("Query","Node"),shortest_path("Query","Other")]"#);
   assert_eq!(result.result.unwrap(), json!([["node"], ["fallback"]]));
 }
 
@@ -810,7 +810,7 @@ fn abstract_targets_may_overlap_but_paths_cannot_switch_runtime_objects() {
     type Other { name: String } union Result = Item | Other",
   )
   .unwrap();
-  let answer = CodeMode::new(schema).execute(
+  let answer = ScriptRuntime::new(schema).execute(
     r#"
     parse(`{ item { ... on Named { label } ... on Result { __typename } } }`);
     [shortest_path("Query","Named"), shortest_path("Resource","Result"),
@@ -855,7 +855,7 @@ fn visitor_resolves_field_definitions_within_fragments_and_reports_bad_returns()
 #[test]
 fn validate_returns_compact_errors_including_input_validation() {
   let schema = to_schema_with_mock_directive("input In { n: Int! } type Query { f(in: In): Int }").unwrap();
-  let output=CodeMode::new(schema).execute(r#"
+  let output=ScriptRuntime::new(schema).execute(r#"
     [validate("{ f }"),validate("{ missing }"),validate("query Q($v:Int){ f(in:{n:$v}) }"),validate("{ f(in:{n:1,n:2}) }"),validate("{")]
   "#).result.unwrap();
   assert_eq!(output[0], json!([]));

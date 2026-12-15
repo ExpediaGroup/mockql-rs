@@ -20,6 +20,9 @@ mod definition;
 mod index;
 mod request;
 
+use crate::codemode::registrar::{
+  DEFAULT_SEARCH_LIMIT, MAX_PHRASE_BYTES, MAX_SEARCH_LIMIT, MAX_SEARCH_PHRASES, SEARCH_KINDS,
+};
 use apollo_compiler::Schema;
 use apollo_compiler::validation::Valid;
 use rhai::{Dynamic, FuncRegistration, Map, Module};
@@ -34,9 +37,22 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
   FuncRegistration::new("search_schema")
     .in_global_namespace()
     .with_params_info(["query: String | [String]", "[SearchResult]"])
+    .with_comments([
+      &format!("/// Local BM25 search. Pass a string or 1–{MAX_SEARCH_PHRASES} independent phrases (≤{MAX_PHRASE_BYTES} UTF-8 bytes each)."),
+      "/// Supply your own synonyms. Return hits directly for compact JSON or inspect hit.definition at hit.coordinate.",
+    ])
     .set_into_module(module, move |query: Dynamic| plain(query, Map::new()));
   FuncRegistration::new("search_schema")
     .in_global_namespace()
     .with_params_info(["query: String | [String]", "options: Map", "[SearchResult]"])
+    .with_comments([
+      format!(
+        "/// Filter before ranking. Options: #{{kinds: [\"field\", \"input_field\"], limit: {DEFAULT_SEARCH_LIMIT}}}."
+      ),
+      format!(
+        "/// Limit 1–{MAX_SEARCH_LIMIT}, default {DEFAULT_SEARCH_LIMIT}. Kinds: {}.",
+        SEARCH_KINDS.join(", ")
+      ),
+    ])
     .set_into_module(module, move |query: Dynamic, options: Map| search(query, options));
 }

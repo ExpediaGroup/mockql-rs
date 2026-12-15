@@ -20,5 +20,8 @@ pub(super) fn register(module: &mut Module) {
   FuncRegistration::new("print_ast")
     .in_global_namespace()
     .with_params_info(["node: Dynamic", "String"])
+    .with_comments([
+      "/// Print GraphQL source from a parsed document, visit AST map or subtree. Recheck edits with validate(source).",
+    ])
     .set_into_module(module, definition::print_ast);
 }

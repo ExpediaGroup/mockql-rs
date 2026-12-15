@@ -22,10 +22,12 @@ pub(super) fn register(module: &mut Module) {
   FuncRegistration::new("get_fields")
     .in_global_namespace()
     .with_params_info(["t: ExtendedType", "[FieldDefinition]"])
+    .with_comments(["/// List fields of an object or interface, otherwise []. Example: get_fields(get_type(\"User\")).map(|f| f.signature)"])
     .set_into_module(module, |ty: &mut ExtendedType| matching_fields(ty, ""));
   FuncRegistration::new("get_field")
     .in_global_namespace()
     .with_params_info(["t: ExtendedType", "name: String", "FieldDefinition"])
+    .with_comments(["/// Look up a field by exact name on an object or interface. Throws if the field is missing."])
     .set_into_module(module, |ty: &mut ExtendedType, name: &str| {
       definition::get_field(ty, name)
     });

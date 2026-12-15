@@ -21,5 +21,6 @@ pub(super) fn register(module: &mut Module) {
   FuncRegistration::new("get_values")
     .in_global_namespace()
     .with_params_info(["t: ExtendedType", "[EnumValueDefinition]"])
+    .with_comments(["/// List the declared values of an enum, otherwise []."])
     .set_into_module(module, |ty: &mut ExtendedType| definition::get_values(ty));
 }

@@ -78,17 +78,25 @@ pub async fn load_schema(
   graphql_headers: &[Header],
   client: &Client,
 ) -> Result<Valid<Schema>, SchemaLoadError> {
-  let sdl = match schema_path {
-    Some(path) => std::fs::read_to_string(path)?,
-    None => {
-      load_schema_with_introspection(
-        graphql_url.ok_or(SchemaLoadError::MissingGraphQLUrl)?,
-        graphql_headers,
-        client,
-      )
-      .await?
-    }
-  };
+  if let Some(path) = schema_path {
+    return load_schema_from_file(path);
+  }
+  let url = graphql_url.ok_or(SchemaLoadError::MissingGraphQLUrl)?;
+  load_schema_from_url(url, graphql_headers, client).await
+}
+
+/// Loads a validated SDL file without constructing an HTTP client.
+pub fn load_schema_from_file(path: &Path) -> Result<Valid<Schema>, SchemaLoadError> {
+  to_schema_with_mock_directive(&std::fs::read_to_string(path)?)
+}
+
+/// Loads a validated schema by introspecting the given endpoint.
+pub async fn load_schema_from_url(
+  url: &Url,
+  headers: &[Header],
+  client: &Client,
+) -> Result<Valid<Schema>, SchemaLoadError> {
+  let sdl = load_schema_with_introspection(url, headers, client).await?;
   to_schema_with_mock_directive(&sdl)
 }
 

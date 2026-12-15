@@ -13,16 +13,13 @@
 // limitations under the License.
 
 //! Serve a single GraphQL schema over MCP stdio.
-//! `server` handles the protocol, `tools` runs scripts, and `skill` serves the embedded instructions.
+//! `server` handles stdio, `tools` exposes the script worker, `upstream` sends live operations.
 
 mod args;
 mod server;
 mod skill;
 mod tools;
+mod upstream;
 
 pub(crate) use self::args::CodeModeArgs;
-use crate::CliError;
-
-pub(crate) async fn exec_codemode(args: CodeModeArgs) -> Result<(), CliError> {
-  server::serve(args.source.load().await?).await
-}
+pub(crate) use self::server::exec_codemode;

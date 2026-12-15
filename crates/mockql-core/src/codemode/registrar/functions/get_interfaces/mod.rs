@@ -25,6 +25,7 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
   FuncRegistration::new("get_interfaces")
     .in_global_namespace()
     .with_params_info(["t: ExtendedType", "[ExtendedType]"])
+    .with_comments(["/// List interfaces implemented by an object or interface, otherwise []."])
     .set_into_module(module, move |ty: &mut ExtendedType| {
       definition::get_interfaces(&schema, ty)
     });

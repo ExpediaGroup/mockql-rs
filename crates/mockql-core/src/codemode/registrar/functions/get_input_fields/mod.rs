@@ -21,5 +21,8 @@ pub(super) fn register(module: &mut Module) {
   FuncRegistration::new("get_input_fields")
     .in_global_namespace()
     .with_params_info(["t: ExtendedType", "[InputValueDefinition]"])
+    .with_comments([
+      "/// List fields of an input object, otherwise []. Check .is_required on each field and .is_one_of on the type.",
+    ])
     .set_into_module(module, |ty: &mut ExtendedType| definition::get_input_fields(ty));
 }

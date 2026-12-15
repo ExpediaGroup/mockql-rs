@@ -66,7 +66,7 @@ fn type_name(value: &Value) -> &'static str {
   }
 }
 
-/// Merges two [`MergeableResponse`] objects that have disjoint non-object keys.
+/// Merges two `MergeableResponse` objects that have disjoint non-object keys.
 #[derive(Debug)]
 pub struct ResponseMerger;
 
