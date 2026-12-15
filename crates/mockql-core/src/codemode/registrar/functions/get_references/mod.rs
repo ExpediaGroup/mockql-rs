@@ -26,6 +26,10 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
   FuncRegistration::new("get_references")
     .in_global_namespace()
     .with_params_info(["name: String", "Map"])
+    .with_comments([
+      "/// Find direct, non-introspection coordinates referencing a named type. Results are grouped by .fields,",
+      "/// .arguments (e.g. Owner.field(arg:)), .input_fields and .directive_arguments (including local directives).",
+    ])
     .set_into_module(module, move |name: &str| {
       definition::get_references(index.get_or_init(|| definition::index(&schema)), name)
     });

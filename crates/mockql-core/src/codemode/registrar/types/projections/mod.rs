@@ -13,7 +13,7 @@
 // limitations under the License.
 
 //! Script views that group schema definitions or pair them with search evidence.
-//! Before JSON serialization, `CodeMode::execute` replaces each search result with its compact view.
+//! Before JSON serialization, `ScriptRuntime::execute` replaces each search result with its compact view.
 
 mod root_fields;
 mod search_result;

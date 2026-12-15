@@ -6,12 +6,6 @@
 mockql codemode --graphql-url https://swapi-graphql.netlify.app/graphql
 ```
 
-`--help` lists the Rhai functions, callback signatures, and read-only properties without loading a schema.
-
-```bash
-mockql codemode --help
-```
-
 ## Code Mode skill
 
 Clients that support [Skills over MCP](https://modelcontextprotocol.io/extensions/skills/overview) can load the `codemode` skill from the server. If your client uses the server name `mockql` as a namespace, look for `mockql:codemode`.
@@ -22,7 +16,7 @@ The skill teaches the agent to combine schema lookups in one Rhai script, supply
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
-| `search` | `{}` | Schema counts and the Rhai reference for this session. |
+| `search` | `{}` | Schema counts, execution mode, Rhai function signatures, descriptions and read-only properties. |
 | `execute` | `code` and optional `text_only` | The last expression in the script as `result` and any `print` output as `logs`. |
 
 By default, `execute` returns both JSON text and `structuredContent`. With `text_only` set to `true`, the response contains only the JSON text.
@@ -94,6 +88,12 @@ let person = get_type(field.type.named_type);
 get_fields(person).extract(0, 5).map(|f| #{ name: f.name, type: f.type.text })
 ```
 
+`get_implementations` lists the possible concrete types for both interfaces and unions:
+
+```rhai
+get_implementations(get_type("Node")).map(|t| t.name)
+```
+
 ## Paths and references
 
 `get_root_types()` returns the name of each root type in the schema. SWAPI calls its query root `Root` instead of `Query`.
@@ -157,7 +157,30 @@ Introspection reports directive definitions but not every place the schema appli
 validate(`{ film(filmID: "1") { title } }`)  // []
 ```
 
-Both functions check literal values, including `@oneOf` choices. They cannot check variable values that the client supplies at runtime.
+`validate(source)` checks the document, including literal `@oneOf` choices, without requiring runtime values. `validate_request(request)` also selects an operation and checks the supplied values. Both work offline.
+
+```rhai
+let source = `query Film($id: ID!) { film(filmID: $id) { title } }`;
+let request = #{query: source, variables: #{id: "1"}};
+validate_request(request)  // []
+```
+
+The request map accepts `query` (required GraphQL source), `variables` (optional map) and `operationName` (required for multiple operations). Omitted variables are treated as an empty map, so missing required inputs produce errors.
+
+`validate_request` checks the entire document and the selected operation's inputs. You can check a mutation without enabling writes. Subscriptions are valid documents but unsupported as requests. An empty error list does not guarantee permissions or server-specific custom scalar rules.
+
+## Live operations
+
+With `--graphql-url`, `execute_operation(request)` performs the same checks as `validate_request` before sending the original inputs to the endpoint with the `--header` values used for introspection. `--schema` stays offline.
+
+```rhai
+let source = `query Film($id: ID!) { film(filmID: $id) { title } }`;
+execute_operation(#{query: source, variables: #{id: "1"}})
+```
+
+Use `execute_operation(#{query: source})` without variables. For multiple operations, select one by name: `execute_operation(#{query: source, variables: #{id: "1"}, operationName: "Film"})`. The result is a map with `data`, `errors`, and `extensions` when present. Check `errors` even when you receive data. Validation, HTTP and transport failures throw script errors.
+
+Queries work by default. `--allow-mutations` lets scripts change live data using the configured headers. A timeout does not mean a mutation failed: verify its outcome before retrying. Subscriptions are not supported.
 
 ## Operation visitors
 
@@ -265,7 +288,7 @@ print("First five fields");
 get_fields(get_type("Film")).extract(0, 5).map(|f| f.signature)
 ```
 
-Scripts cannot import files or make network requests. `--timeout` applies only to schema introspection. `search` and `--help` show the active script limits.
+Scripts cannot import files or choose a network destination. `--timeout` applies to introspection and live requests. Live requests also share the script's five-second deadline. `search` shows the active script limits.
 
 | Resource | Limit |
 | --- | --- |

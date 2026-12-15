@@ -24,6 +24,10 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, implemen
   FuncRegistration::new("shortest_path")
     .in_global_namespace()
     .with_params_info(["from: String", "to: String", "[String]?"])
+    .with_comments([
+      "/// Find a path between type names with the fewest fields, then fewest ... on Type steps. Ignores arguments.",
+      "/// Abstract targets allow overlapping types. Same type: []; unreachable: (); unknown type: error.",
+    ])
     .set_into_module(module, move |from: &str, to: &str| {
       definition::shortest_path(&schema, &implementers, from, to)
     });

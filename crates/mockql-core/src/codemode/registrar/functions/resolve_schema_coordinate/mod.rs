@@ -26,6 +26,10 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
   FuncRegistration::new("resolve_schema_coordinate")
     .in_global_namespace()
     .with_params_info(["coordinate: String", "Dynamic"])
+    .with_comments([
+      "/// Resolve an exact schema coordinate to its native definition. Accepts coordinates from get_references:",
+      "/// Type, Type.field, Type.field(arg:), Input.field, Enum.VALUE, @directive or @directive(arg:).",
+    ])
     .set_into_module(module, move |coordinate: &str| {
       definition::resolve_schema_coordinate(&schema, coordinate)
     });

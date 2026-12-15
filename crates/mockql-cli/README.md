@@ -23,7 +23,7 @@ This crate handles command-line arguments, files and network connections.
 
 [`codemode/mod.rs`](src/commands/codemode/mod.rs) loads the schema once with the
 [shared schema loader](src/commands/shared/schema_source.rs).
-[`server.rs`](src/commands/codemode/server.rs) keeps one [Rhai sandbox](../mockql-core/src/codemode/execute/mod.rs)
+[`server.rs`](src/commands/codemode/server.rs) keeps one [Rhai sandbox](../mockql-core/src/codemode/tools/execute/mod.rs)
 for the session. [`tools.rs`](src/commands/codemode/tools.rs) defines the MCP tools `search` and `execute`.
 
 Edit [skills/codemode/SKILL.md](skills/codemode/SKILL.md) to change the agent instructions.

@@ -12,12 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Expose schema inspection and operation validation to Rhai, never upstream execution.
+//! Expose schema inspection, validation and host-provided execution to Rhai.
 
 mod functions;
-pub(super) use functions::visitor_kinds;
 pub(super) mod types;
 
+use super::tools::ScriptContext;
 use apollo_compiler::Schema;
 use apollo_compiler::validation::Valid;
 use rhai::Engine;
@@ -59,8 +59,8 @@ pub(super) const VISITOR_KEYS: &[&str] = &[
   "value",
 ];
 
-pub(super) fn register(engine: &mut Engine, schema: Valid<Schema>) {
+pub(super) fn register(engine: &mut Engine, schema: Valid<Schema>, context: Rc<ScriptContext>) {
   let mut module = types::module();
-  functions::register(&mut module, &Rc::new(schema));
+  functions::register(&mut module, &Rc::new(schema), context);
   engine.register_global_module(module.into());
 }

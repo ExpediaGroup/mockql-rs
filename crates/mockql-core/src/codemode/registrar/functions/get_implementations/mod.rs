@@ -25,6 +25,10 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, implemen
   FuncRegistration::new("get_implementations")
     .in_global_namespace()
     .with_params_info(["t: ExtendedType", "[ExtendedType]"])
+    .with_comments([
+      "/// List possible concrete object types for an interface or union, otherwise [].",
+      "/// Example: get_implementations(get_type(\"Node\")).map(|t| t.name)",
+    ])
     .set_into_module(module, move |ty: &mut ExtendedType| {
       definition::get_implementations(&schema, &implementers, ty)
     });

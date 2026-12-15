@@ -1,6 +1,6 @@
 # Code Mode
 
-In Code Mode, MockQL runs an agent's **script** locally to explore a GraphQL schema. It checks GraphQL **operations** against that schema but never runs them against the upstream service.
+In Code Mode, MockQL runs an agent's **script** locally to explore a GraphQL schema. With `--graphql-url`, `execute_operation` validates a **document** and sends the selected **operation** to the upstream service.
 
 The examples use a GitHub query for a repository's name and the names of up to five forks in alphabetical order.
 
@@ -31,8 +31,11 @@ GraphQL source containing **operations** and any named fragments they use. The e
 A GraphQL query, mutation, or subscription. `Forks` is the operation name, while `forks` is a field name.
 _Avoid_: Script
 
+**Request**:
+A map containing a **document** in `query`, optional `variables`, and an `operationName` to select one **operation** when the document contains several.
+
 **Validation**:
-A check that a **document** follows GraphQL rules and agrees with the schema. In Code Mode, parsing includes validation, but a valid query does not prove the repository exists or the caller can read it.
+`validate(source)` checks that a **document** follows GraphQL rules and agrees with the schema. `validate_request(request)` also checks operation selection and variable values. Neither sends a request or proves the caller can access the data.
 
 ### Schema inspection
 

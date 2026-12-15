@@ -18,7 +18,8 @@ mod logs;
 #[cfg(test)]
 mod tests;
 
-use super::registrar;
+use super::{Execution, MAX_ARRAY, MAX_MAP, MAX_OPERATIONS, MAX_STRING, ScriptContext};
+use crate::codemode::registrar;
 use apollo_compiler::Schema;
 use apollo_compiler::validation::Valid;
 use rhai::Dynamic;
@@ -26,29 +27,31 @@ use rhai::Engine;
 use rhai::EvalAltResult;
 use rhai::packages::{Package, StandardPackage};
 use serde_json::Value;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// Output of a single script, including any messages printed before an error.
-pub struct Output {
+pub struct ScriptOutput {
   /// The final expression as JSON or a script error.
   pub result: Result<Value, String>,
   /// Lines captured from `print`.
   pub logs: Vec<String>,
 }
 
-/// A reusable read-only scripting environment for one validated schema.
-pub struct CodeMode {
+/// A reusable scripting environment for one validated schema.
+pub struct ScriptRuntime {
   engine: Engine,
+  context: Rc<ScriptContext>,
 }
 
-pub(super) const MAX_ARRAY: usize = 100_000;
-pub(super) const MAX_MAP: usize = 10_000;
-pub(super) const MAX_STRING: usize = 1 << 20;
-pub(super) const MAX_OPERATIONS: u64 = 1_000_000;
-
-impl CodeMode {
-  /// Register the schema and helpers once, without a filesystem module resolver.
+impl ScriptRuntime {
+  /// Register the schema and helpers without enabling upstream requests.
   pub fn new(schema: Valid<Schema>) -> Self {
+    Self::with_execution(schema, Execution::Offline)
+  }
+
+  /// Configure which validated operations may run through the host transport.
+  pub fn with_execution(schema: Valid<Schema>, execution: Execution) -> Self {
     let mut engine = Engine::new_raw();
     engine
       .register_global_module(StandardPackage::new().as_shared_module())
@@ -61,17 +64,17 @@ impl CodeMode {
       .set_max_array_size(MAX_ARRAY)
       .set_max_map_size(MAX_MAP)
       .set_max_string_size(MAX_STRING);
-    registrar::register(&mut engine, schema);
-    Self { engine }
+    let context = Rc::new(ScriptContext::new(execution));
+    let clock = Rc::clone(&context);
+    engine.on_progress(move |_| (Instant::now() >= clock.deadline.get()).then_some(Dynamic::UNIT));
+    registrar::register(&mut engine, schema, Rc::clone(&context));
+    Self { engine, context }
   }
 
   /// Evaluate a script with a fresh scope, log buffer and execution budget.
-  pub fn execute(&mut self, code: &str) -> Output {
+  pub fn execute(&mut self, code: &str) -> ScriptOutput {
     let logs = logs::capture(&mut self.engine);
-    let deadline = Instant::now() + Duration::from_secs(5);
-    self
-      .engine
-      .on_progress(move |_| (Instant::now() > deadline).then_some(Dynamic::UNIT));
+    self.context.deadline.set(Instant::now() + Duration::from_secs(5));
     let result = self
       .engine
       .eval::<Dynamic>(code)
@@ -115,7 +118,7 @@ impl CodeMode {
           "Return JSON-compatible values, not GraphQL nodes. Use fields.map(|f| f.signature), t.name, or parse(source); true for validation.".into()
         })
       });
-    Output {
+    ScriptOutput {
       result,
       logs: logs.take(),
     }

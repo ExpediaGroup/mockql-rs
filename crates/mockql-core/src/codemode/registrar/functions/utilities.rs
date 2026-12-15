@@ -27,22 +27,27 @@ pub(super) fn matches_pattern(name: &str, pattern: &str) -> bool {
 pub(super) fn register(module: &mut Module) {
   FuncRegistration::new("is_interface")
     .in_global_namespace()
+    .with_comments(["/// True for a GraphQL interface."])
     .with_params_info(["t: ExtendedType", "bool"])
     .set_into_module(module, |t: &mut ExtendedType| t.is_interface());
   FuncRegistration::new("is_union")
     .in_global_namespace()
+    .with_comments(["/// True for a union of object types."])
     .with_params_info(["t: ExtendedType", "bool"])
     .set_into_module(module, |t: &mut ExtendedType| t.is_union());
   FuncRegistration::new("is_input_object")
     .in_global_namespace()
+    .with_comments(["/// True for an input object. Use get_input_fields(t) to inspect its fields."])
     .with_params_info(["t: ExtendedType", "bool"])
     .set_into_module(module, |t: &mut ExtendedType| t.is_input_object());
   FuncRegistration::new("is_leaf")
     .in_global_namespace()
+    .with_comments(["/// True for a scalar or enum, which cannot have a subselection."])
     .with_params_info(["t: ExtendedType", "bool"])
     .set_into_module(module, |t: &mut ExtendedType| t.is_leaf());
   FuncRegistration::new("is_abstract")
     .in_global_namespace()
+    .with_comments(["/// True for an interface or union. Use get_implementations(t) to list possible object types."])
     .with_params_info(["t: ExtendedType", "bool"])
     .set_into_module(module, |t: &mut ExtendedType| t.is_union() || t.is_interface());
 }

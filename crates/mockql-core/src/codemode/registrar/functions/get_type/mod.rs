@@ -24,5 +24,9 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
   FuncRegistration::new("get_type")
     .in_global_namespace()
     .with_params_info(["name: String", "ExtendedType"])
+    .with_comments([
+      "/// Look up a type by exact name. Use get_type(f.type.named_type).kind for the named kind;",
+      "/// f.type.type_kind describes wrappers instead.",
+    ])
     .set_into_module(module, move |name: &str| definition::get_type(&schema, name));
 }

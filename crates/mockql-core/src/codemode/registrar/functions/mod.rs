@@ -14,6 +14,7 @@
 
 //! Each function folder pairs its Rhai registration with its GraphQL implementation.
 
+mod execute_operation;
 mod get_directive_definitions_by_pattern;
 mod get_fields;
 mod get_implementations;
@@ -31,9 +32,9 @@ mod resolve_schema_coordinate;
 mod search_schema;
 mod shortest_path;
 mod utilities;
+mod validate;
+mod validate_request;
 mod visit;
-
-pub(in crate::codemode) use visit::kinds as visitor_kinds;
 
 use apollo_compiler::Schema;
 use apollo_compiler::validation::Valid;
@@ -45,7 +46,8 @@ use std::rc::Rc;
 type ScriptResult<T> = Result<T, Box<EvalAltResult>>;
 type ImplementerIndex = OnceCell<HashMap<Name, Implementers>>;
 
-pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
+pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, context: Rc<super::ScriptContext>) {
+  execute_operation::register(module, schema, context);
   get_directive_definitions_by_pattern::register(module, schema);
   get_fields::register(module);
   let implementers = Rc::new(ImplementerIndex::new());
@@ -64,5 +66,7 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
   search_schema::register(module, schema);
   shortest_path::register(module, schema, implementers);
   utilities::register(module);
+  validate::register(module, schema);
+  validate_request::register(module, schema);
   visit::register(module);
 }

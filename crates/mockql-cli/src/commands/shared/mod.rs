@@ -31,7 +31,7 @@ use reqwest::Client;
 use reqwest::Url;
 use reqwest::header::HeaderName;
 use reqwest::header::HeaderValue;
-pub(super) use schema_source::SchemaSource;
+pub(super) use schema_source::{Endpoint, SchemaSource};
 use serde_json_bytes::ByteString;
 use serde_json_bytes::Map;
 use serde_json_bytes::Value;

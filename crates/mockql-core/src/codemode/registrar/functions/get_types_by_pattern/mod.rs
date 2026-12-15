@@ -24,11 +24,16 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
   FuncRegistration::new("get_types")
     .in_global_namespace()
     .with_params_info(["[ExtendedType]"])
+    .with_comments([
+      "/// List all types including scalars but excluding __ introspection types.",
+      "/// Built-in scalar descriptions (ID, String, Int, Float, Boolean) come from Apollo, not the upstream server.",
+    ])
     .set_into_module(module, move || definition::get_types(&all));
   let schema = Rc::clone(schema);
   FuncRegistration::new("get_types_by_pattern")
     .in_global_namespace()
     .with_params_info(["pattern: String", "[ExtendedType]"])
+    .with_comments(["/// Match types by name, including __ introspection types. Example: get_types_by_pattern(\"user\").map(|t| t.name)"])
     .set_into_module(module, move |pattern: &str| {
       definition::get_types_by_pattern(&schema, pattern)
     });

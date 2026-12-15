@@ -15,9 +15,11 @@
 //! MCP tools for inspecting a GraphQL schema with Rhai.
 
 use super::server::Server;
+use mockql_core::codemode::Execution;
+use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::model::CallToolResult;
-use rmcp::{ErrorData, tool, tool_router};
+use rmcp::model::{CallToolResult, ToolAnnotations};
+use rmcp::{ErrorData, tool};
 use serde_json::json;
 use tokio::sync::oneshot;
 
@@ -33,8 +35,26 @@ struct ExecuteRequest {
   text_only: bool,
 }
 
-#[tool_router(vis = "pub(super)")]
 impl Server {
+  pub(super) fn tools(execution: &Execution) -> (ToolRouter<Self>, &'static str) {
+    let hints = ToolAnnotations::default();
+    let (mode, hints) = match execution {
+      Execution::Offline => (
+        "offline (live operations require --graphql-url)",
+        hints.open_world(false).read_only(true),
+      ),
+      Execution::Queries(_) => (
+        "live queries only (mutations require --allow-mutations)",
+        hints.open_world(true).read_only(true),
+      ),
+      Execution::QueriesAndMutations(_) => ("live queries and mutations", hints.open_world(true).read_only(false)),
+    };
+    let router = ToolRouter::new()
+      .with_route((Self::search_tool_attr(), Self::search))
+      .with_route((Self::execute_tool_attr().with_annotations(hints), Self::execute));
+    (router, mode)
+  }
+
   /// Get root field and type counts plus the Rhai reference for `execute`.
   #[tool(annotations(read_only_hint = true, open_world_hint = false))]
   fn search(&self) -> String {
@@ -50,9 +70,11 @@ impl Server {
   /// For nested fields:
   /// get_root_fields_by_pattern("trip").query.map(|f| [f.signature, get_fields(get_type(f.type.named_type)).extract(0, 5).map(|c| c.signature)])
   /// Paths: shortest_path(get_root_types().query,"User"). References: get_references("User").fields.
-  /// Validate locally: validate(source) returns short errors or [] if valid. parse(source) returns a document or throws.
+  /// Local: validate(source) checks a document. validate_request(request) also checks variable values. Both return errors or [].
+  /// Request: #{query: source, variables: #{id: "1"}, operationName: "Film"}. Supply operationName for multiple operations.
+  /// Live: execute_operation(request) validates and sends the request to the configured endpoint. See search for availability.
   /// Fresh scope; {result, logs} or {error, logs} up to 32 KiB. Prefer text_only:true to avoid duplicate JSON. Use search for the full API.
-  #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+  #[tool]
   async fn execute(&self, Parameters(request): Parameters<ExecuteRequest>) -> Result<CallToolResult, ErrorData> {
     let (reply, response) = oneshot::channel();
     let closed = || ErrorData::internal_error("Code mode worker stopped", None);

@@ -13,7 +13,7 @@
 // limitations under the License.
 
 use super::super::{ScriptResult, visit};
-use crate::codemode::execute::MAX_STRING;
+use crate::codemode::tools::MAX_STRING;
 use apollo_compiler::{ExecutableDocument, Name};
 use regex::Regex;
 use rhai::{Dynamic, ImmutableString, Map};

@@ -1,6 +1,6 @@
 ---
 name: codemode
-description: Use the MockQL Code Mode MCP server for semantic search across GraphQL types and fields, tracing relationships, and writing or validating operations. Use when the answer depends on the connected schema, even if the user describes a business need without naming a field.
+description: Use the MockQL Code Mode MCP server for semantic search across GraphQL types and fields, tracing relationships, and writing, validating or executing operations. Use when the answer depends on the connected schema, even if the user describes a business need without naming a field.
 ---
 
 # Explore a GraphQL schema with MockQL Code Mode
@@ -12,6 +12,7 @@ Send the script as `code`. Its last expression is the result. If your client onl
 ## Choose a starting point
 
 - For an exact type or field, use `get_type("Repository")` or `resolve_schema_coordinate("Repository.forks")`.
+- For the possible concrete types of an interface or union, use `get_implementations(get_type("Node")).map(|t| t.name)`.
 - If you know part of a root field name, use `get_root_fields_by_pattern("repo")`. Root type names vary by schema, so use `get_root_types()` instead of assuming `Query` or `Mutation`.
 - For a question in everyday language, use `search_schema` inside `execute`.
 
@@ -89,17 +90,31 @@ For schema questions, try different terms or follow references if a search misse
 
 Find a path to the owning type, for example `shortest_path(get_root_types().query, "Repository")`. Paths omit arguments. Check each field's signature before writing the operation.
 
-Validate the final GraphQL text even if that takes another call. This script checks a GitHub query for the next page of forks:
+Use `validate(source)` to check a document without supplying variable values. This script checks a GitHub query for the next page of forks:
 
 ```rhai
-validate(`query Forks($owner: String!, $name: String!, $after: String) {
+let source = `query Forks($owner: String!, $name: String!, $after: String) {
 	repository(owner: $owner, name: $name) {
 		forks(first: 5, after: $after) {
 			nodes { name }
 			pageInfo { hasNextPage endCursor }
 		}
 	}
-}`)
+}`;
+validate(source)
 ```
 
-Fix errors and rerun `validate(source)` until it returns `[]`, or explain what remains unresolved. Code Mode checks the operation against the schema. It does not run the operation or verify live data.
+To check variable values offline, replace the last line with:
+
+```rhai
+let request = #{query: source, variables: #{owner: "facebook", name: "react"}};
+validate_request(request)
+```
+
+Omit `variables` if no values are needed. For multiple operations, set `operationName` on the map. Fix errors and rerun until the result is `[]`, or explain what remains unresolved. Validation alone does not verify live data or permissions.
+
+## Run a live operation
+
+When the user requests live data, use `execute_operation(request)` with the same map shape. It validates the request before sending it, so a separate validation call is optional. Check `response.errors` alongside `response.data`. `search` reports whether live operations are enabled.
+
+Only run mutations the user explicitly requested. A timed-out mutation may have succeeded. Verify its outcome before retrying.

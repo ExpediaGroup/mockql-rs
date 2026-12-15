@@ -14,13 +14,12 @@
 
 //! MCP capabilities, request handlers, and the lifetime of the stdio scripting worker.
 
-use super::skill;
+use super::{CodeModeArgs, skill};
 use crate::CliError;
-use apollo_compiler::Schema;
 use apollo_compiler::ast::OperationType;
-use apollo_compiler::validation::Valid;
-use mockql_core::codemode::{self, CodeMode, Output};
+use mockql_core::codemode::{self, ScriptOutput, ScriptRuntime};
 use rmcp::handler::server::common::reject_cursor;
+use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::model::{
   GetSkillRequestParams, GetSkillResult, Implementation, ListResourcesResult, ListSkillsResult, PaginatedRequestParams,
   ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities, ServerConfig, Skill,
@@ -30,12 +29,13 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt, tool_handler};
 use tokio::sync::{mpsc, oneshot};
 
 pub(super) struct Server {
-  pub(super) scripts: mpsc::Sender<(String, oneshot::Sender<Output>)>,
+  pub(super) scripts: mpsc::Sender<(String, oneshot::Sender<ScriptOutput>)>,
   pub(super) reference: String,
+  tool_router: ToolRouter<Self>,
   skill: Skill,
 }
 
-#[tool_handler]
+#[tool_handler(router = self.tool_router)]
 impl ServerHandler for Server {
   fn get_info(&self) -> ServerConfig {
     let capabilities = ServerCapabilities::builder()
@@ -88,7 +88,9 @@ impl ServerHandler for Server {
   }
 }
 
-pub(super) async fn serve(schema: Valid<Schema>) -> Result<(), CliError> {
+pub(crate) async fn exec_codemode(args: CodeModeArgs) -> Result<(), CliError> {
+  let (schema, execution) = args.load().await?;
+  let (tool_router, mode) = Server::tools(&execution);
   let (scripts, mut requests) = mpsc::channel(1);
   let count = |kind| {
     schema
@@ -98,9 +100,10 @@ pub(super) async fn serve(schema: Valid<Schema>) -> Result<(), CliError> {
   };
   let server = Server {
     scripts,
+    tool_router,
     skill: skill::manifest()?,
     reference: format!(
-      "Loaded schema: {} query, {} mutation, {} subscription fields; {} types including introspection.\n{}",
+      "Loaded schema: {} query, {} mutation, {} subscription fields; {} types including introspection. Execution: {mode}.\n{}",
       count(OperationType::Query),
       count(OperationType::Mutation),
       count(OperationType::Subscription),
@@ -110,10 +113,10 @@ pub(super) async fn serve(schema: Valid<Schema>) -> Result<(), CliError> {
   };
   // One blocking worker owns the non-Send Rhai engine and reuses its schema registrations.
   tokio::task::spawn_blocking(move || {
-    let mut engine = CodeMode::new(schema);
+    let mut runtime = ScriptRuntime::with_execution(schema, execution);
     while let Some((code, reply)) = requests.blocking_recv() {
       if !reply.is_closed() {
-        let _ = reply.send(engine.execute(&code));
+        let _ = reply.send(runtime.execute(&code));
       }
     }
   });

@@ -25,6 +25,9 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
   FuncRegistration::new("get_input_types")
     .in_global_namespace()
     .with_params_info(["field: FieldDefinition", "[ExtendedType]"])
+    .with_comments([
+      "/// Follow field arguments to nested input objects, scalars and enums, once each in breadth-first order.",
+    ])
     .set_into_module(module, move |field: &mut Node<FieldDefinition>| {
       definition::get_input_types(&fields, &field.arguments)
     });
@@ -32,6 +35,7 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
   FuncRegistration::new("get_input_types")
     .in_global_namespace()
     .with_params_info(["directive: DirectiveDefinition", "[ExtendedType]"])
+    .with_comments(["/// Follow directive arguments to all reachable input types, once each in breadth-first order."])
     .set_into_module(module, move |directive: &mut Node<DirectiveDefinition>| {
       definition::get_input_types(&directives, &directive.arguments)
     });
@@ -39,6 +43,9 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
   FuncRegistration::new("get_input_types")
     .in_global_namespace()
     .with_params_info(["input: InputValueDefinition", "[ExtendedType]"])
+    .with_comments([
+      "/// Follow one argument or input field to all reachable input types, once each in breadth-first order.",
+    ])
     .set_into_module(module, move |input: &mut Node<InputValueDefinition>| {
       definition::get_input_types(&inputs, std::slice::from_ref(input))
     });

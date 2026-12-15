@@ -20,17 +20,11 @@ use rhai::{FuncRegistration, Module};
 use std::rc::Rc;
 
 pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
-  let validation_schema = Rc::clone(schema);
-  FuncRegistration::new("validate")
-    .in_global_namespace()
-    .with_params_info(["source: String", "[String]"])
-    .set_into_module(module, move |source: &str| {
-      definition::validate(&validation_schema, source)
-    });
   let schema = Rc::clone(schema);
   FuncRegistration::new("parse")
     .in_global_namespace()
     .with_params_info(["source: String", "ExecutableDocument"])
+    .with_comments(["/// Parse and validate GraphQL source locally. Returns a document for visit or print_ast, or throws detailed errors."])
     .set_into_module(module, move |source: &str| -> super::ScriptResult<_> {
       definition::parse(&schema, source).map_err(Into::into)
     });
