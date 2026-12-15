@@ -12,20 +12,80 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Stdio MCP session with one reusable scripting worker.
+//! MCP capabilities, request handlers, and the lifetime of the stdio scripting worker.
 
+use super::skill;
 use crate::CliError;
 use apollo_compiler::Schema;
 use apollo_compiler::ast::OperationType;
 use apollo_compiler::validation::Valid;
 use mockql_core::codemode::{self, CodeMode, Output};
-use rmcp::ServiceExt;
-use rmcp::service::QuitReason;
+use rmcp::handler::server::common::reject_cursor;
+use rmcp::model::{
+  GetSkillRequestParams, GetSkillResult, Implementation, ListResourcesResult, ListSkillsResult, PaginatedRequestParams,
+  ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities, ServerConfig, Skill,
+};
+use rmcp::service::{QuitReason, RequestContext};
+use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt, tool_handler};
 use tokio::sync::{mpsc, oneshot};
 
 pub(super) struct Server {
   pub(super) scripts: mpsc::Sender<(String, oneshot::Sender<Output>)>,
   pub(super) reference: String,
+  skill: Skill,
+}
+
+#[tool_handler]
+impl ServerHandler for Server {
+  fn get_info(&self) -> ServerConfig {
+    let capabilities = ServerCapabilities::builder()
+      .enable_tools()
+      .enable_resources()
+      .enable_skills()
+      .build();
+    ServerConfig::new(capabilities)
+      .with_server_info(Implementation::new(env!("CARGO_BIN_NAME"), env!("CARGO_PKG_VERSION")))
+      .with_instructions(
+        "Use execute directly to inspect the GraphQL schema. Call search only if you need the full Rhai API.",
+      )
+  }
+
+  async fn list_skills(
+    &self,
+    request: Option<PaginatedRequestParams>,
+    _: RequestContext<RoleServer>,
+  ) -> Result<ListSkillsResult, ErrorData> {
+    reject_cursor(request.as_ref())?;
+    Ok(ListSkillsResult::with_all_items(vec![self.skill.clone()]))
+  }
+
+  async fn get_skill(
+    &self,
+    request: GetSkillRequestParams,
+    _: RequestContext<RoleServer>,
+  ) -> Result<GetSkillResult, ErrorData> {
+    if request.uri != self.skill.uri {
+      return Err(ErrorData::invalid_params("Unknown skill URI", None));
+    }
+    Ok(GetSkillResult::new(self.skill.clone()))
+  }
+
+  async fn list_resources(
+    &self,
+    request: Option<PaginatedRequestParams>,
+    _: RequestContext<RoleServer>,
+  ) -> Result<ListResourcesResult, ErrorData> {
+    reject_cursor(request.as_ref())?;
+    Ok(ListResourcesResult::with_all_items(vec![skill::resource(&self.skill)]))
+  }
+
+  async fn read_resource(
+    &self,
+    request: ReadResourceRequestParams,
+    _: RequestContext<RoleServer>,
+  ) -> Result<ReadResourceResponse, ErrorData> {
+    skill::read_resource(request.uri)
+  }
 }
 
 pub(super) async fn serve(schema: Valid<Schema>) -> Result<(), CliError> {
@@ -38,6 +98,7 @@ pub(super) async fn serve(schema: Valid<Schema>) -> Result<(), CliError> {
   };
   let server = Server {
     scripts,
+    skill: skill::manifest()?,
     reference: format!(
       "Loaded schema: {} query, {} mutation, {} subscription fields; {} types including introspection.\n{}",
       count(OperationType::Query),

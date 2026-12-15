@@ -17,7 +17,7 @@
 use super::server::Server;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
-use rmcp::{ErrorData, ServerHandler, tool, tool_handler, tool_router};
+use rmcp::{ErrorData, tool, tool_router};
 use serde_json::json;
 use tokio::sync::oneshot;
 
@@ -33,7 +33,7 @@ struct ExecuteRequest {
   text_only: bool,
 }
 
-#[tool_router]
+#[tool_router(vis = "pub(super)")]
 impl Server {
   /// Get root field and type counts plus the Rhai reference for `execute`.
   #[tool(annotations(read_only_hint = true, open_world_hint = false))]
@@ -77,9 +77,3 @@ impl Server {
     Ok(response)
   }
 }
-
-#[tool_handler(
-  name = "mockql",
-  instructions = "Use execute directly to inspect the GraphQL schema. Call search only if you need the full Rhai API."
-)]
-impl ServerHandler for Server {}

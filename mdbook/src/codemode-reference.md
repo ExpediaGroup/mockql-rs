@@ -12,6 +12,12 @@ mockql codemode --graphql-url https://swapi-graphql.netlify.app/graphql
 mockql codemode --help
 ```
 
+## Code Mode skill
+
+Clients that support [Skills over MCP](https://modelcontextprotocol.io/extensions/skills/overview) can load the `codemode` skill from the server. If your client uses the server name `mockql` as a namespace, look for `mockql:codemode`.
+
+The skill teaches the agent to combine schema lookups in one Rhai script, supply search hints, and validate operations locally. It ships with the CLI. Clients without skill support can still call both tools directly.
+
 ## MCP tools
 
 | Tool | Arguments | Result |
