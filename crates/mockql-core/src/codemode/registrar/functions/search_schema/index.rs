@@ -14,9 +14,14 @@
 
 //! Index coordinates in memory. Combine per-phrase BM25 rankings by reciprocal rank.
 
-use super::coordinates::{Candidate, Entry};
+mod graph;
+
+use super::coordinates::{self, Candidate};
 use super::request::SearchRequest;
 use apollo_compiler::collections::{HashMap, IndexSet};
+use apollo_compiler::{Schema, validation::Valid};
+use std::cell::OnceCell;
+use std::rc::Rc;
 use tantivy::collector::TopDocs;
 use tantivy::collector::sort_key::{SortBySimilarityScore, SortByStaticFastValue};
 use tantivy::query::{BooleanQuery, BoostQuery, Query, TermQuery, TermSetQuery};
@@ -29,6 +34,8 @@ const WRITER_MEMORY_BYTES: usize = 16_000_000;
 const ID_FIELD: &str = "id";
 
 pub(super) struct SearchIndex {
+  schema: Rc<Valid<Schema>>,
+  graph: OnceCell<graph::Graph>,
   searcher: Searcher,
   candidates: Vec<Candidate>,
   kind: Field,
@@ -39,7 +46,8 @@ pub(super) struct SearchIndex {
 }
 
 impl SearchIndex {
-  pub(super) fn build(mut entries: Vec<Entry<'_>>) -> tantivy::Result<Self> {
+  pub(super) fn build(schema: Rc<Valid<Schema>>) -> tantivy::Result<Self> {
+    let mut entries = coordinates::collect(&schema);
     let mut builder = tantivy::schema::Schema::builder();
     let id = builder.add_u64_field(ID_FIELD, FAST);
     let kind = builder.add_text_field("kind", STRING);
@@ -80,6 +88,8 @@ impl SearchIndex {
     }
     writer.commit()?;
     Ok(Self {
+      schema,
+      graph: OnceCell::new(),
       searcher: index.reader()?.searcher(),
       candidates,
       kind,
@@ -91,13 +101,21 @@ impl SearchIndex {
   }
 
   pub(super) fn search(&self, request: &SearchRequest) -> tantivy::Result<Vec<Candidate>> {
+    let ids = match self.discover(request)? {
+      Some(ids) => ids,
+      None => self.lexical(&request.phrases, &request.kinds, request.limit)?,
+    };
+    Ok(ids.into_iter().map(|id| self.candidates[id].clone()).collect())
+  }
+
+  fn lexical(&self, phrases: &[String], kinds: &[&str], limit: usize) -> tantivy::Result<Vec<usize>> {
     let top = TopDocs::with_limit(CANDIDATES_PER_PHRASE).order_by((
       (SortBySimilarityScore, Order::Desc),
       (SortByStaticFastValue::<u64>::for_field(ID_FIELD), Order::Asc),
     ));
     let mut scores = HashMap::default();
-    for phrase in &request.phrases {
-      let query = self.phrase_query(phrase, &request.kinds)?;
+    for phrase in phrases {
+      let query = self.phrase_query(phrase, kinds)?;
       let ranked = self.searcher.search(&query, &top)?;
       for (position, ((_, id), _)) in ranked.into_iter().enumerate() {
         let id = id.ok_or_else(|| TantivyError::InternalError("missing schema coordinate ID".into()))?;
@@ -107,13 +125,7 @@ impl SearchIndex {
     }
     let mut ranked: Vec<_> = scores.into_iter().collect();
     ranked.sort_unstable_by(|(id_a, score_a), (id_b, score_b)| score_b.total_cmp(score_a).then_with(|| id_a.cmp(id_b)));
-    Ok(
-      ranked
-        .into_iter()
-        .take(request.limit)
-        .map(|(id, _)| self.candidates[id].clone())
-        .collect(),
-    )
+    Ok(ranked.into_iter().take(limit).map(|(id, _)| id).collect())
   }
 
   fn phrase_query(&self, phrase: &str, kinds: &[&str]) -> tantivy::Result<BooleanQuery> {
@@ -158,13 +170,12 @@ fn split_identifiers(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-  use super::super::coordinates;
   use super::*;
   use apollo_compiler::Schema;
 
   fn search(sdl: &str, phrases: &[&str], kind: &'static str, limit: usize) -> Vec<Candidate> {
     let schema = Schema::parse_and_validate(sdl, "test.graphql").unwrap();
-    let index = SearchIndex::build(coordinates::collect(&schema)).unwrap();
+    let index = SearchIndex::build(Rc::new(schema)).unwrap();
     index
       .search(&SearchRequest {
         phrases: phrases.iter().map(|s| s.to_string()).collect(),

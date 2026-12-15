@@ -18,7 +18,7 @@ Send the script as `code`. Its last expression is the result. If your client onl
 
 ## Semantic search for types and fields
 
-Supply the synonyms yourself. `search_schema` uses BM25 to match words in names, descriptions, and related types. It does not infer synonyms or use embeddings. Pass the question and a few likely API phrases together, up to eight phrases total. MockQL combines their rankings. Repeating a phrase adds no weight.
+Start with one multiword question and `kinds: ["field"]` or `kinds: ["object", "interface"]`. MockQL follows return types to find related results even if they don't match the words directly. For lexical search, supply your own synonyms as up to eight phrases. MockQL combines their BM25 rankings. Repeating a phrase adds no weight. Neither mode uses embeddings.
 
 Use `kinds` to filter before MockQL applies `limit`. Omit it if you don't know which kinds to search.
 
@@ -50,7 +50,7 @@ For "How can I page through a repository's forks?", inspect the arguments and fo
 
 ```rhai
 let hits = search_schema(
-	["How can I page through a repository's forks?", "repository forks", "forked repositories"],
+	"How can I page through a repository's forks?",
 	#{kinds: ["field"], limit: 5}
 );
 let evidence = [];

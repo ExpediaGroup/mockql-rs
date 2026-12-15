@@ -15,16 +15,17 @@
 //! Resolve only the coordinates that survive ranking and the result limit.
 
 use super::super::{ScriptResult, resolve_schema_coordinate};
-use super::coordinates;
 use super::index::SearchIndex;
 use super::request::SearchRequest;
 use crate::codemode::registrar::types::SearchResult;
 use apollo_compiler::Schema;
+use apollo_compiler::validation::Valid;
 use rhai::{Array, Dynamic, Map};
 use std::cell::OnceCell;
+use std::rc::Rc;
 
 pub(super) fn search_schema(
-  schema: &Schema,
+  schema: &Rc<Valid<Schema>>,
   index: &OnceCell<tantivy::Result<SearchIndex>>,
   query: Dynamic,
   options: Map,
@@ -32,7 +33,7 @@ pub(super) fn search_schema(
   let request = SearchRequest::parse(query, options)?;
   // Both overloads share one build attempt per schema, including a failed build.
   let index = index
-    .get_or_init(|| SearchIndex::build(coordinates::collect(schema)))
+    .get_or_init(|| SearchIndex::build(Rc::clone(schema)))
     .as_ref()
     .map_err(|e| format!("search_schema: index build failed: {e}"))?;
   let candidates = index.search(&request).map_err(|e| format!("search_schema: {e}"))?;

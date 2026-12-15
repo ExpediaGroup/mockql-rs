@@ -55,7 +55,7 @@ The server loads the schema once and runs Rhai scripts locally without an LLM pr
 When you don't know the field name, use [local schema search](mdbook/src/codemode-reference.md#schema-search) in `execute`:
 
 ```json
-{"code":"search_schema([\"repository forks\", \"fork owners\"], #{kinds: [\"field\"]})"}
+{"code":"search_schema(\"Who owns the forks of a repository?\", #{kinds: [\"field\"]})"}
 ```
 
 Call `search` with `{}` for schema counts and the Rhai reference.

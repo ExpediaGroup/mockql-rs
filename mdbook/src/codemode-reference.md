@@ -55,13 +55,17 @@ The first `search_schema` call builds a Tantivy index in memory. The index cover
 search_schema("film characters", #{kinds: ["field"], limit: 5})
 ```
 
-MockQL ranks matches for each phrase with BM25. It adds the reciprocal ranks across phrases, so a field that ranks well for several phrases gets a higher score. Search runs locally without embeddings or a model call.
+For one multiword question, filter to `field` alone or to `object`, `interface`, or both. MockQL starts with BM25 matches and follows one step through declared return types, looking through Relay connections to their nodes. Related fields can appear without matching the question directly. A highly ranked parent can crowd out direct matches. With a limit of at least 10, the first ten field results retain the top two lexical field matches when available.
+
+Identifiers, coordinates, unfiltered searches, other kind combinations and multiple distinct phrases use lexical search. MockQL adds reciprocal BM25 ranks across phrases. Both paths run locally without embeddings or a model call.
+
+The graph ranking heuristics were developed on the GraphQL AI working group's public retrieval prompts, not a held-out evaluation. Those prompts exercise field-only and combined object/interface searches; single-kind type filters are covered by unit tests. English stemming can treat words such as `listing` as common words in a question.
 
 | Input | Accepted values |
 | --- | --- |
 | Query | One string or an array of 1 to 8 nonblank phrases. Each phrase accepts up to 500 UTF-8 bytes of plain text. |
 | `limit` | An integer from 1 to 50. The default is 10. |
-| `kinds` | A nonempty array of kinds. MockQL filters by kind before ranking. The default includes all kinds. |
+| `kinds` | A nonempty array of kinds. MockQL filters results before applying the limit. The default includes all kinds. |
 
 `search_schema` returns an array of `SearchResult` objects in rank order, or `[]` if nothing matches. JSON results contain `coordinate`, `kind`, and `signature`. Rhai also exposes `name`, `description` when present, and `definition`.
 
