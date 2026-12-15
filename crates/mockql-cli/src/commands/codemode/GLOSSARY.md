@@ -93,10 +93,10 @@ _Avoid_: Required term
 A restriction on the **kinds** of **schema elements** eligible for a search. A field-only search excludes `RepositoryConnection` itself but can still find `Repository.forks`.
 
 **Candidate**:
-A **schema element** among the leading matches for at least one **search phrase** after any **kind filter** applies. An element that matches several phrases is still one candidate.
+A **schema element** eligible under the **kind filter** that matches a **search phrase** or is related to a match through a parent or return type. An element that matches several phrases is still one candidate.
 
 **Rank**:
-The position of a **candidate** among the leading matches for a **search phrase**. The final rank combines its positions across every distinct phrase for which it is a candidate, not just its best position.
+The position of a **candidate** in search results. A single question can rank candidates by their relationships to matching types. With multiple distinct phrases, rank combines the candidate's positions across phrases.
 
 **Search result**:
 A **candidate** that ranks high enough to appear in the returned list. Its **schema coordinate** identifies the match, and its **definition** lets the agent check whether it answers the question.

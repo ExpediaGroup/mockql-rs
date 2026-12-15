@@ -57,11 +57,11 @@ film(filmID: "1")
 
 ### Search the schema
 
-Pass each script below as the `code` argument to a separate `execute` call. An agent can suggest several phrases for the same question. MockQL [ranks the matches locally with BM25](../codemode-reference.md#schema-search).
+Pass each script below as the `code` argument to a separate `execute` call. Start with one question so MockQL can [rank related fields together](../codemode-reference.md#schema-search).
 
 ```rhai
 let hits = search_schema(
-	["film characters", "people in a movie", "character homeworld"],
+	"What are the homeworlds of the characters in a film?",
 	#{kinds: ["field"], limit: 10}
 );
 hits.map(|hit| [hit.coordinate, hit.definition.type.named_type])
