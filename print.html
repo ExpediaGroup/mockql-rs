@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-d1098e92.js";
+            window.path_to_searchindex_js = "searchindex-d7a6a113.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-1f2d5a1c.js"></script>
@@ -618,7 +618,7 @@ Content-Type: application/json
 </code></pre>
 <h2 id="code-mode-skill"><a class="header" href="#code-mode-skill">Code Mode skill</a></h2>
 <p>Clients that support <a href="https://modelcontextprotocol.io/extensions/skills/overview">Skills over MCP</a> can load the <code>codemode</code> skill from the server. If your client uses the server name <code>mockql</code> as a namespace, look for <code>mockql:codemode</code>.</p>
-<p>The skill teaches the agent to combine schema lookups in one Rhai script, supply search hints, and validate operations locally. It ships with the CLI. Clients without skill support can still call both tools directly.</p>
+<p>The skill teaches the agent to combine schema lookups in one Rhai script, enrich questions with likely schema terms, and validate operations locally. It ships with the CLI. Clients without skill support can still call both tools directly.</p>
 <h2 id="mcp-tools"><a class="header" href="#mcp-tools">MCP tools</a></h2>
 <div class="table-wrapper">
 <table>
@@ -654,7 +654,7 @@ Content-Type: application/json
 <pre><code class="language-rhai">search_schema("film characters", #{kinds: ["field"], limit: 5})
 </code></pre>
 <p>For one multiword question, filter to <code>field</code> alone or to <code>object</code>, <code>interface</code>, or both. MockQL starts with BM25 matches and follows one step through declared return types, looking through Relay connections to their nodes. Related fields can appear without matching the question directly. A highly ranked parent can crowd out direct matches. With a limit of at least 10, the first ten field results retain the top two lexical field matches when available.</p>
-<p>Identifiers, coordinates, unfiltered searches, other kind combinations and multiple distinct phrases use lexical search. MockQL adds reciprocal BM25 ranks across phrases. Both paths run locally without embeddings or a model call.</p>
+<p>Identifiers, coordinates, unfiltered searches and other kind combinations use lexical search. Both paths run locally without embeddings or a model call.</p>
 <p>The graph ranking heuristics were developed on the GraphQL AI working group’s public retrieval prompts, not a held-out evaluation. Those prompts exercise field-only and combined object/interface searches; single-kind type filters are covered by unit tests. English stemming can treat words such as <code>listing</code> as common words in a question.</p>
 <div class="table-wrapper">
 <table>
@@ -662,7 +662,7 @@ Content-Type: application/json
 <tr><th>Input</th><th>Accepted values</th></tr>
 </thead>
 <tbody>
-<tr><td>Query</td><td>One string or an array of 1 to 8 nonblank phrases. Each phrase accepts up to 500 UTF-8 bytes of plain text.</td></tr>
+<tr><td>Query</td><td>One nonblank string of up to 500 UTF-8 bytes. Append likely schema terms to the question in the same string.</td></tr>
 <tr><td><code>limit</code></td><td>An integer from 1 to 50. The default is 10.</td></tr>
 <tr><td><code>kinds</code></td><td>A nonempty array of kinds. MockQL filters results before applying the limit. The default includes all kinds.</td></tr>
 </tbody>
