@@ -27,9 +27,9 @@ The [registrar](src/codemode/registrar/mod.rs) builds the Rhai module.
 
 Start in [`search_schema/`](src/codemode/registrar/functions/search_schema). `mod.rs` registers both overloads and `definition.rs` connects the steps:
 
-- `request.rs` checks phrases, kinds, and limits before the first index build.
+- `request.rs` checks the query, kinds, and limit before the first index build.
 - `coordinates.rs` collects searchable names and descriptions from GraphQL definitions.
-- `index.rs` builds the index, filters by kind, and combines the rankings for each phrase.
+- `index.rs` builds the index, filters by kind, and ranks matches with BM25 and schema relationships.
 
 Only the final matches need a [coordinate lookup](src/codemode/registrar/functions/resolve_schema_coordinate/definition.rs).
 The [search result projection](src/codemode/registrar/types/projections/search_result.rs) keeps the definition available to the script.

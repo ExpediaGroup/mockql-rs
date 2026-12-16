@@ -519,7 +519,7 @@ fn search_schema_returns_native_definitions_and_compact_json() {
     .execute(
       r#"
     let f = search_schema("Project.licenseInfo", #{kinds:["field"], limit:1})[0];
-    let t = search_schema(["reuse", "permissions"], #{kinds:["object"]})[0];
+    let t = search_schema("reuse permissions", #{kinds:["object"]})[0];
     [search_schema("unrelatedword"), type_of(f), f.name, f.definition.type.named_type,
       get_fields(t.definition)[0].name, t.description, #{hit: f},
       search_schema("state", #{kinds:["input_field"]})]
@@ -588,7 +588,7 @@ fn search_schema_round_trips_all_coordinate_kinds_and_excludes_injected_definiti
     );
   }
   let results = engine
-    .execute(r#"search_schema(["__Type", "@mock"], #{limit:50}).map(|r|r.coordinate)"#)
+    .execute(r#"search_schema("__Type @mock", #{limit:50}).map(|r|r.coordinate)"#)
     .result
     .unwrap();
   assert!(
@@ -609,14 +609,13 @@ fn search_schema_caps_results_and_rejects_invalid_options() {
     .join(" ");
   let schema = to_schema_with_mock_directive(&format!("type Query {{ {fields} }}")).unwrap();
   let mut engine = ScriptRuntime::new(schema);
-  let counts =
-    engine.execute(r#"[search_schema("record").len(), search_schema(["record", "record"], #{limit:50}).len()]"#);
+  let counts = engine.execute(r#"[search_schema("record").len(), search_schema("record", #{limit:50}).len()]"#);
   assert_eq!(counts.result.unwrap(), json!([10, 50]));
   for code in [
     r#"search_schema("  ")"#,
-    r#"search_schema([])"#,
-    r#"search_schema(["x",1])"#,
-    r#"search_schema(["a","b","c","d","e","f","g","h","i"])"#,
+    r#"search_schema(["record"])"#,
+    r#"search_schema(["item", "record"], #{limit:1})"#,
+    r#"search_schema("item", #{hints:["record"]})"#,
     r#"search_schema("q",#{kinds:["feild"]})"#,
     r#"search_schema("q",#{kinds:"field"})"#,
     r#"search_schema("q",#{kinds:[]})"#,

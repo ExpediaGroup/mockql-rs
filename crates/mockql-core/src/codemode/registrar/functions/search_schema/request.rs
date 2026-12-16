@@ -15,21 +15,24 @@
 //! Validate Rhai arguments before the first search builds the index.
 
 use super::super::ScriptResult;
-use crate::codemode::registrar::{
-  DEFAULT_SEARCH_LIMIT, MAX_PHRASE_BYTES, MAX_SEARCH_LIMIT, MAX_SEARCH_PHRASES, SEARCH_KINDS,
-};
+use crate::codemode::registrar::{DEFAULT_SEARCH_LIMIT, MAX_PHRASE_BYTES, MAX_SEARCH_LIMIT, SEARCH_KINDS};
 use rhai::{Dynamic, Map};
 
 #[derive(Debug)]
 pub(super) struct SearchRequest {
-  pub phrases: Vec<String>,
+  pub query: String,
   pub kinds: Vec<&'static str>,
   pub limit: usize,
 }
 
 impl SearchRequest {
   pub(super) fn parse(query: Dynamic, mut options: Map) -> ScriptResult<Self> {
-    let phrases = parse_phrases(query)?;
+    let query = query
+      .as_immutable_string_ref()
+      .map_err(|_| "search_schema: query must be a string")?;
+    if query.len() > MAX_PHRASE_BYTES || query.trim().is_empty() {
+      return Err(format!("search_schema: query must be nonblank and at most {MAX_PHRASE_BYTES} UTF-8 bytes").into());
+    }
     let limit = match options.remove("limit") {
       Some(value) => value
         .as_int()
@@ -43,38 +46,12 @@ impl SearchRequest {
     if let Some(key) = options.keys().next() {
       return Err(format!("search_schema: unknown option `{key}`; use kinds or limit").into());
     }
-    Ok(Self { phrases, kinds, limit })
+    Ok(Self {
+      query: query.trim().to_owned(),
+      kinds,
+      limit,
+    })
   }
-}
-
-fn parse_phrases(query: Dynamic) -> ScriptResult<Vec<String>> {
-  let phrases = if query.is_string() {
-    vec![query]
-  } else {
-    query
-      .into_array()
-      .map_err(|_| "search_schema: pass a string or an array of phrases")?
-  };
-  if !(1..=MAX_SEARCH_PHRASES).contains(&phrases.len()) {
-    return Err(format!("search_schema: pass 1–{MAX_SEARCH_PHRASES} phrases").into());
-  }
-  let mut unique = Vec::new();
-  for phrase in phrases {
-    let phrase = phrase
-      .as_immutable_string_ref()
-      .map_err(|_| "search_schema: every phrase must be a string")?;
-    // The byte limit applies to the supplied phrase, not just the text we search.
-    let text = phrase.trim();
-    if text.is_empty() || phrase.len() > MAX_PHRASE_BYTES {
-      return Err(
-        format!("search_schema: each phrase must be nonblank and at most {MAX_PHRASE_BYTES} UTF-8 bytes").into(),
-      );
-    }
-    if !unique.iter().any(|existing| existing == text) {
-      unique.push(text.to_owned());
-    }
-  }
-  Ok(unique)
 }
 
 fn parse_kinds(value: Option<Dynamic>) -> ScriptResult<Vec<&'static str>> {
@@ -108,17 +85,16 @@ mod tests {
   use super::*;
 
   #[test]
-  fn repeated_phrases_do_not_get_extra_votes() {
-    let phrases = Dynamic::from_iter([" forks ", "owner", "forks"]);
-    let request = SearchRequest::parse(phrases, Map::new()).unwrap();
-    assert_eq!(request.phrases, ["forks", "owner"]);
+  fn trims_query() {
+    let request = SearchRequest::parse(" forks ".into(), Map::new()).unwrap();
+    assert_eq!(request.query, "forks");
   }
 
   #[test]
   fn counts_utf8_bytes_before_trimming() {
     let phrase = "é".repeat(250);
-    assert!(parse_phrases(phrase.clone().into()).is_ok());
-    assert!(parse_phrases(format!(" {phrase}").into()).is_err());
+    assert!(SearchRequest::parse(phrase.clone().into(), Map::new()).is_ok());
+    assert!(SearchRequest::parse(format!(" {phrase}").into(), Map::new()).is_err());
   }
 
   #[test]

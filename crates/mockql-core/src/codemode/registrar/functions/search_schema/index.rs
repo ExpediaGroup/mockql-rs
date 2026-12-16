@@ -12,13 +12,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Index coordinates in memory. Combine per-phrase BM25 rankings by reciprocal rank.
+//! Index coordinates in memory and rank matches with BM25 and schema relationships.
 
 mod graph;
 
 use super::coordinates::{self, Candidate};
 use super::request::SearchRequest;
-use apollo_compiler::collections::{HashMap, IndexSet};
+use apollo_compiler::collections::IndexSet;
 use apollo_compiler::{Schema, validation::Valid};
 use std::cell::OnceCell;
 use std::rc::Rc;
@@ -28,8 +28,6 @@ use tantivy::query::{BooleanQuery, BoostQuery, Query, TermQuery, TermSetQuery};
 use tantivy::schema::{FAST, Field, IndexRecordOption, STRING, TextFieldIndexing, TextOptions};
 use tantivy::{Order, Searcher, TantivyError, Term, doc};
 
-// Keep more matches than the result limit so agreement across phrases can change the order.
-const CANDIDATES_PER_PHRASE: usize = 100;
 const WRITER_MEMORY_BYTES: usize = 16_000_000;
 const ID_FIELD: &str = "id";
 
@@ -103,29 +101,26 @@ impl SearchIndex {
   pub(super) fn search(&self, request: &SearchRequest) -> tantivy::Result<Vec<Candidate>> {
     let ids = match self.discover(request)? {
       Some(ids) => ids,
-      None => self.lexical(&request.phrases, &request.kinds, request.limit)?,
+      None => self.lexical(&request.query, &request.kinds, request.limit)?,
     };
     Ok(ids.into_iter().map(|id| self.candidates[id].clone()).collect())
   }
 
-  fn lexical(&self, phrases: &[String], kinds: &[&str], limit: usize) -> tantivy::Result<Vec<usize>> {
-    let top = TopDocs::with_limit(CANDIDATES_PER_PHRASE).order_by((
+  fn lexical(&self, phrase: &str, kinds: &[&str], limit: usize) -> tantivy::Result<Vec<usize>> {
+    let top = TopDocs::with_limit(limit).order_by((
       (SortBySimilarityScore, Order::Desc),
       (SortByStaticFastValue::<u64>::for_field(ID_FIELD), Order::Asc),
     ));
-    let mut scores = HashMap::default();
-    for phrase in phrases {
-      let query = self.phrase_query(phrase, kinds)?;
-      let ranked = self.searcher.search(&query, &top)?;
-      for (position, ((_, id), _)) in ranked.into_iter().enumerate() {
-        let id = id.ok_or_else(|| TantivyError::InternalError("missing schema coordinate ID".into()))?;
-        // BM25 scores are not comparable across phrases. Ranks start at one.
-        *scores.entry(id as usize).or_insert(0.0) += 1.0 / (position + 1) as f64;
-      }
-    }
-    let mut ranked: Vec<_> = scores.into_iter().collect();
-    ranked.sort_unstable_by(|(id_a, score_a), (id_b, score_b)| score_b.total_cmp(score_a).then_with(|| id_a.cmp(id_b)));
-    Ok(ranked.into_iter().take(limit).map(|(id, _)| id).collect())
+    let query = self.phrase_query(phrase, kinds)?;
+    self
+      .searcher
+      .search(&query, &top)?
+      .into_iter()
+      .map(|((_, id), _)| {
+        id.map(|id| id as usize)
+          .ok_or_else(|| TantivyError::InternalError("missing schema coordinate ID".into()))
+      })
+      .collect()
   }
 
   fn phrase_query(&self, phrase: &str, kinds: &[&str]) -> tantivy::Result<BooleanQuery> {
@@ -173,12 +168,12 @@ mod tests {
   use super::*;
   use apollo_compiler::Schema;
 
-  fn search(sdl: &str, phrases: &[&str], kind: &'static str, limit: usize) -> Vec<Candidate> {
+  fn search(sdl: &str, query: &str, kind: &'static str, limit: usize) -> Vec<Candidate> {
     let schema = Schema::parse_and_validate(sdl, "test.graphql").unwrap();
     let index = SearchIndex::build(Rc::new(schema)).unwrap();
     index
       .search(&SearchRequest {
-        phrases: phrases.iter().map(|s| s.to_string()).collect(),
+        query: query.into(),
         kinds: vec![kind],
         limit,
       })
@@ -192,22 +187,15 @@ mod tests {
       .collect::<Vec<_>>()
       .join(" ");
     let sdl = format!(r#"type Query {{ {fields} }} "Records" scalar Zebra "Records" scalar Alpha"#);
-    let hits = search(&sdl, &["record"], "scalar", 1);
+    let hits = search(&sdl, "record", "scalar", 1);
     assert_eq!(hits[0].coordinate, "Alpha");
   }
 
   #[test]
   fn prefers_the_requested_name_over_its_stem() {
-    let hits = search("type Query { item: String items: [String] }", &["items"], "field", 2);
+    let hits = search("type Query { item: String items: [String] }", "items", "field", 2);
     assert_eq!(hits[0].coordinate, "Query.items");
     assert_eq!(hits[1].coordinate, "Query.item");
-  }
-
-  #[test]
-  fn fuses_independent_rankings_before_applying_limit() {
-    let sdl = "type Query { server: String region: String HTTPServerRegions: String }";
-    let hits = search(sdl, &["servers", "region"], "field", 1);
-    assert_eq!(hits[0].coordinate, "Query.HTTPServerRegions");
   }
 
   #[test]
