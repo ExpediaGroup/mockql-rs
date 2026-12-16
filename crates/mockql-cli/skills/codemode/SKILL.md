@@ -18,7 +18,7 @@ Send the script as `code`. Its last expression is the result. If your client onl
 
 ## Semantic search for types and fields
 
-`search_schema` accepts one search string. Use `kinds: ["field"]` or `kinds: ["object", "interface"]` to follow return types for related results.
+`search_schema` accepts one nonblank string of up to 500 UTF-8 bytes. For multiword queries, use `kinds: ["field"]` or `kinds: ["object", "interface"]` to follow return types for related results.
 
 As you write the script, infer the GraphQL types, fields, and relationships needed to answer the question, even when it already uses domain terminology. Append the most relevant identifiers to the question in the same string, e.g. `"Who copied this repository? Repository forks owner login"`. Avoid redundant terms and extra calls for synonyms. Verify guesses against the returned definitions.
 
@@ -44,7 +44,7 @@ hits.map(|hit| #{
 })
 ```
 
-`DeleteIssueInput` can outrank `CreateIssueInput`. Choose `CreateIssueInput` because `Mutation.createIssue(input:)` accepts it. It requires `repositoryId` and `title`.
+Choose `CreateIssueInput` because `Mutation.createIssue(input:)` accepts it. It requires `repositoryId` and `title`.
 
 ## Follow return types in the same script
 
@@ -52,7 +52,7 @@ For "How can I page through a repository's forks?", inspect the arguments and fo
 
 ```rhai
 let hits = search_schema(
-	"How can I page through a repository's forks?",
+	"How can I page through a repository's forks? Repository forks pageInfo",
 	#{kinds: ["field"], limit: 5}
 );
 let evidence = [];

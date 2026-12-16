@@ -29,7 +29,7 @@ impl SearchRequest {
   pub(super) fn parse(query: Dynamic, mut options: Map) -> ScriptResult<Self> {
     let query = query
       .as_immutable_string_ref()
-      .map_err(|_| "search_schema: query must be a string")?;
+      .map_err(|_| "search_schema: query must be a string; append extra terms instead of passing an array")?;
     if query.len() > MAX_PHRASE_BYTES || query.trim().is_empty() {
       return Err(format!("search_schema: query must be nonblank and at most {MAX_PHRASE_BYTES} UTF-8 bytes").into());
     }

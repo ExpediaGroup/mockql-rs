@@ -62,8 +62,8 @@ impl Server {
   }
 
   /// Run Rhai against the loaded schema; return JSON, not GraphQL nodes. Names exact; patterns ignore case, "" matches all.
-  /// Discover related fields locally: search_schema("Who owns the forks of a repository?", #{kinds: ["field"], limit: 10}).
-  /// Pass a phrase or independent synonyms. Results include .coordinate, .signature and native .definition.
+  /// Pass the question and likely schema terms in one string: search_schema("Who copied this repository? Repository forks owner login", #{kinds: ["field"]}).
+  /// Results include .coordinate, .signature and native .definition.
   /// Roots: get_root_fields_by_pattern("trip").query.map(|f| f.signature) (also .mutation, .subscription).
   /// Fields: get_fields(get_type("User")).map(|f| f.signature). Types: get_types_by_pattern("user").map(|t| t.name).
   /// Required args: get_field(get_type(get_root_types().query),"user").arguments.filter(|a| a.is_required).map(|a| a.signature)

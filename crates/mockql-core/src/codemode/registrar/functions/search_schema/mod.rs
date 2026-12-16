@@ -45,7 +45,7 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
     .with_params_info(["query: String", "options: Map", "[SearchResult]"])
     .with_comments([
       format!(
-        "/// One multiword phrase follows return types for field-only or object/interface searches. Options: #{{kinds: [\"field\"], limit: {DEFAULT_SEARCH_LIMIT}}}."
+        "/// A multiword query follows return types for field-only or object/interface searches. Options: #{{kinds: [\"field\"], limit: {DEFAULT_SEARCH_LIMIT}}}."
       ),
       format!(
         "/// Limit 1–{MAX_SEARCH_LIMIT}, default {DEFAULT_SEARCH_LIMIT}. Kinds: {}.",

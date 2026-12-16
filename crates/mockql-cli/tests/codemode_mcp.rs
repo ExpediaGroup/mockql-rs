@@ -184,6 +184,7 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
     );
     // A client with only tools/list can run the example without calling search first.
     let description = tool.description.as_deref().unwrap();
+    assert!(description.contains("likely schema terms in one string"));
     let example = description
       .lines()
       .find(|line| line.starts_with("get_root_fields_by_pattern"))
