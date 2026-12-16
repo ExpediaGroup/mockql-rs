@@ -184,6 +184,7 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
     );
     // A client with only tools/list can run the example without calling search first.
     let description = tool.description.as_deref().unwrap();
+    assert!(description.contains("likely schema terms in one string"));
     let example = description
       .lines()
       .find(|line| line.starts_with("get_root_fields_by_pattern"))
@@ -197,10 +198,10 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
     let text = &reference.content[0].as_text().unwrap().text;
     assert!(text.contains("2 query, 0 mutation, 0 subscription fields"));
     assert!(text.contains("get_type(name: String) -> ExtendedType"));
-    assert!(text.contains("search_schema(query: String|[String]) -> [SearchResult]"));
-    assert!(text.contains("search_schema(query: String|[String], options: Map) -> [SearchResult]"));
+    assert!(text.contains("search_schema(query: String) -> [SearchResult]"));
+    assert!(text.contains("search_schema(query: String, options: Map) -> [SearchResult]"));
     let local = client
-      .call_tool(execute(r#"search_schema(["journey", "my trips"], #{kinds:["field"]})"#))
+      .call_tool(execute(r#"search_schema("journey my trips", #{kinds:["field"]})"#))
       .await
       .unwrap();
     let value = local.structured_content.unwrap();

@@ -24,7 +24,6 @@ use rhai::Engine;
 use std::rc::Rc;
 
 // The search bindings and the generated Rhai reference share these limits and kinds.
-pub(super) const MAX_SEARCH_PHRASES: usize = 8;
 pub(super) const MAX_PHRASE_BYTES: usize = 500;
 pub(super) const DEFAULT_SEARCH_LIMIT: usize = 10;
 pub(super) const MAX_SEARCH_LIMIT: usize = 50;

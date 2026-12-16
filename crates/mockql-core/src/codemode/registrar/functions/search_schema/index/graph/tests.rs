@@ -22,7 +22,7 @@ fn index(sdl: &str) -> SearchIndex {
 
 fn request(text: &str, kinds: &[&'static str]) -> SearchRequest {
   SearchRequest {
-    phrases: vec![text.into()],
+    query: text.into(),
     kinds: kinds.to_vec(),
     limit: 50,
   }
@@ -30,6 +30,17 @@ fn request(text: &str, kinds: &[&'static str]) -> SearchRequest {
 
 fn results(index: &SearchIndex, req: &SearchRequest) -> Vec<String> {
   index.search(req).unwrap().into_iter().map(|c| c.coordinate).collect()
+}
+
+#[test]
+fn enriched_question_ranks_forks_and_owner_fields() {
+  let i = index(
+    "type Query { repository: Repository } type Repository { forks: [Repository] owner: User name: String } type User { login: String }",
+  );
+  let req = request("Who copied this repository? Repository forks owner login", &["field"]);
+  let hits = results(&i, &req);
+  assert!(i.graph.get().is_some());
+  assert_eq!(&hits[..3], ["Repository.forks", "Repository.owner", "User.login"]);
 }
 
 #[test]
@@ -45,7 +56,7 @@ fn tied_fields_sort_by_coordinate_not_schema_order() {
 }
 
 #[test]
-fn routes_after_dedup_and_leaves_lexical_calls_lazy() {
+fn only_builds_graph_for_eligible_searches() {
   let i = index("type Query { items: [Item] } type Item { name:String }");
   for kinds in [&[][..], &["field", "input_field"], &["scalar"]] {
     assert_eq!(Space::for_request(&request("item name", kinds)), None);
@@ -54,13 +65,8 @@ fn routes_after_dedup_and_leaves_lexical_calls_lazy() {
     let req = request(term, &["field"]);
     assert!(i.discover(&req).unwrap().is_none());
   }
-  let mut req = request("item name", &["field"]);
-  req.phrases.push("item title".into());
-  assert!(i.discover(&req).unwrap().is_none());
   assert!(i.graph.get().is_none());
-  let query = rhai::Dynamic::from_array(vec!["item name".into(), " item name ".into()]);
-  let options = rhai::Map::from_iter([("kinds".into(), rhai::Dynamic::from_array(vec!["field".into()]))]);
-  let parsed = SearchRequest::parse(query, options).unwrap();
+  let parsed = request("item name", &["field"]);
   assert_eq!(Space::for_request(&parsed), Some(Space::Fields));
   assert_eq!(results(&i, &parsed), ["Item.name", "Query.items"]);
 }
@@ -74,7 +80,7 @@ fn rare_leaf_beats_saturated_boilerplate_and_limits_are_prefixes() {
   let i = index(&sdl);
   for term in ["customer tax id", "customer tax number"] {
     let mut req = request(term, &["field"]);
-    let lexical = i.lexical(&req.phrases, &req.kinds, 50).unwrap();
+    let lexical = i.lexical(&req.query, &req.kinds, 50).unwrap();
     assert!(
       lexical
         .iter()
@@ -106,7 +112,7 @@ fn filters_all_positive_types_before_limit() {
     let i = index(&sdl);
     let req = request("customer details", &[wanted]);
     let hits = results(&i, &req);
-    assert!(hits.len() >= i.lexical(&req.phrases, &req.kinds, 50).unwrap().len());
+    assert!(hits.len() >= i.lexical(&req.query, &req.kinds, 50).unwrap().len());
     assert_eq!(hits, ["Target"]);
     let both = results(&i, &request("customer details", &["object", "interface"]));
     assert_eq!(

@@ -40,10 +40,7 @@ enum Space {
 
 impl Space {
   fn for_request(request: &SearchRequest) -> Option<Self> {
-    let [question] = request.phrases.as_slice() else {
-      return None;
-    };
-    question.split_whitespace().nth(1)?;
+    request.query.split_whitespace().nth(1)?;
     match request.kinds.as_slice() {
       ["field"] => Some(Self::Fields),
       ["object"] => Some(Self::Objects),
@@ -137,11 +134,11 @@ impl SearchIndex {
       return Ok(None);
     };
     let mut analyzer = self.searcher.index().tokenizer_for_field(self.context)?;
-    let Some(q) = Question::new(&mut analyzer, &request.phrases[0]) else {
+    let Some(q) = Question::new(&mut analyzer, &request.query) else {
       return Ok(None);
     };
-    let field_hits = self.lexical(&request.phrases, &["field"], BUDGET)?;
-    let type_hits = self.lexical(&request.phrases, space.types(), BUDGET)?;
+    let field_hits = self.lexical(&request.query, &["field"], BUDGET)?;
+    let type_hits = self.lexical(&request.query, space.types(), BUDGET)?;
     if field_hits.is_empty() && type_hits.is_empty() {
       return Ok(None);
     }

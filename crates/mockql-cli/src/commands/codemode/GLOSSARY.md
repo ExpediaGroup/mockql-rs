@@ -83,20 +83,16 @@ A substring of a **schema element**'s name, ignoring ASCII letter case. `repo` m
 _Avoid_: Regular expression
 
 **Search phrase**:
-Plain text that can match names, descriptions, or related terms without special query syntax. For ranking, `" forks "` and `"forks"` count as one phrase, but `"Forks"` and `"forks"` count separately.
-
-**Hint**:
-An alternative **search phrase** the agent supplies in words the schema might use. For "Who copied this repository?", `repository forks` is a hint, not a requirement that a name contain both words.
-_Avoid_: Required term
+Plain text that can match names, descriptions, or related terms without special query syntax. The agent can include likely schema terms in the same string as the question, e.g. `"Who copied this repository? Repository forks owner login"`.
 
 **Kind filter**:
 A restriction on the **kinds** of **schema elements** eligible for a search. A field-only search excludes `RepositoryConnection` itself but can still find `Repository.forks`.
 
 **Candidate**:
-A **schema element** eligible under the **kind filter** that matches a **search phrase** or is related to a match through a parent or return type. An element that matches several phrases is still one candidate.
+A **schema element** eligible under the **kind filter** that matches a **search phrase** or is related to a match through a parent or return type.
 
 **Rank**:
-The position of a **candidate** in search results. A single question can rank candidates by their relationships to matching types. With multiple distinct phrases, rank combines the candidate's positions across phrases.
+The position of a **candidate** in search results. A question can rank candidates by their relationships to matching types.
 
 **Search result**:
 A **candidate** that ranks high enough to appear in the returned list. Its **schema coordinate** identifies the match, and its **definition** lets the agent check whether it answers the question.

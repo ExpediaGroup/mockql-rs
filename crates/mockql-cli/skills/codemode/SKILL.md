@@ -18,7 +18,9 @@ Send the script as `code`. Its last expression is the result. If your client onl
 
 ## Semantic search for types and fields
 
-Start with one multiword question and `kinds: ["field"]` or `kinds: ["object", "interface"]`. MockQL follows return types to find related results even if they don't match the words directly. For lexical search, supply your own synonyms as up to eight phrases. MockQL combines their BM25 rankings. Repeating a phrase adds no weight. Neither mode uses embeddings.
+`search_schema` accepts one nonblank string of up to 500 UTF-8 bytes. For multiword queries, use `kinds: ["field"]` or `kinds: ["object", "interface"]` to follow return types for related results.
+
+As you write the script, infer the GraphQL types, fields, and relationships needed to answer the question, even when it already uses domain terminology. Append the most relevant identifiers to the question in the same string, e.g. `"Who copied this repository? Repository forks owner login"`. Avoid redundant terms and extra calls for synonyms. Verify guesses against the returned definitions.
 
 Use `kinds` to filter before MockQL applies `limit`. Omit it if you don't know which kinds to search.
 
@@ -32,7 +34,7 @@ On GitHub, "report a bug" can mean "create an issue". Inspect each candidate's r
 
 ```rhai
 let hits = search_schema(
-	["Which input lets me report a bug?", "create issue", "new issue input"],
+	"Which input lets me report a bug? createIssue CreateIssueInput",
 	#{kinds: ["input_object"], limit: 3}
 );
 hits.map(|hit| #{
@@ -42,7 +44,7 @@ hits.map(|hit| #{
 })
 ```
 
-`DeleteIssueInput` can outrank `CreateIssueInput`. Choose `CreateIssueInput` because `Mutation.createIssue(input:)` accepts it. It requires `repositoryId` and `title`.
+Choose `CreateIssueInput` because `Mutation.createIssue(input:)` accepts it. It requires `repositoryId` and `title`.
 
 ## Follow return types in the same script
 
@@ -50,7 +52,7 @@ For "How can I page through a repository's forks?", inspect the arguments and fo
 
 ```rhai
 let hits = search_schema(
-	"How can I page through a repository's forks?",
+	"How can I page through a repository's forks? Repository forks pageInfo",
 	#{kinds: ["field"], limit: 5}
 );
 let evidence = [];

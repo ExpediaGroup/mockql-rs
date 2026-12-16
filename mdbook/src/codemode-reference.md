@@ -10,7 +10,7 @@ mockql codemode --graphql-url https://swapi-graphql.netlify.app/graphql
 
 Clients that support [Skills over MCP](https://modelcontextprotocol.io/extensions/skills/overview) can load the `codemode` skill from the server. If your client uses the server name `mockql` as a namespace, look for `mockql:codemode`.
 
-The skill teaches the agent to combine schema lookups in one Rhai script, supply search hints, and validate operations locally. It ships with the CLI. Clients without skill support can still call both tools directly.
+The skill teaches the agent to combine schema lookups in one Rhai script, enrich questions with likely schema terms, and validate operations locally. It ships with the CLI. Clients without skill support can still call both tools directly.
 
 ## MCP tools
 
@@ -57,13 +57,13 @@ search_schema("film characters", #{kinds: ["field"], limit: 5})
 
 For one multiword question, filter to `field` alone or to `object`, `interface`, or both. MockQL starts with BM25 matches and follows one step through declared return types, looking through Relay connections to their nodes. Related fields can appear without matching the question directly. A highly ranked parent can crowd out direct matches. With a limit of at least 10, the first ten field results retain the top two lexical field matches when available.
 
-Identifiers, coordinates, unfiltered searches, other kind combinations and multiple distinct phrases use lexical search. MockQL adds reciprocal BM25 ranks across phrases. Both paths run locally without embeddings or a model call.
+Identifiers, coordinates, unfiltered searches and other kind combinations use lexical search. Both paths run locally without embeddings or a model call.
 
 The graph ranking heuristics were developed on the GraphQL AI working group's public retrieval prompts, not a held-out evaluation. Those prompts exercise field-only and combined object/interface searches; single-kind type filters are covered by unit tests. English stemming can treat words such as `listing` as common words in a question.
 
 | Input | Accepted values |
 | --- | --- |
-| Query | One string or an array of 1 to 8 nonblank phrases. Each phrase accepts up to 500 UTF-8 bytes of plain text. |
+| Query | One nonblank string of up to 500 UTF-8 bytes. Append likely schema terms to the question in the same string. |
 | `limit` | An integer from 1 to 50. The default is 10. |
 | `kinds` | A nonempty array of kinds. MockQL filters results before applying the limit. The default includes all kinds. |
 
