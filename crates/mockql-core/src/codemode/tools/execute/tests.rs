@@ -609,13 +609,29 @@ fn search_schema_caps_results_and_rejects_invalid_options() {
     .join(" ");
   let schema = to_schema_with_mock_directive(&format!("type Query {{ {fields} }}")).unwrap();
   let mut engine = ScriptRuntime::new(schema);
+  // Both the default and maximum limits must truncate the 80 matching fields.
   let counts = engine.execute(r#"[search_schema("record").len(), search_schema("record", #{limit:50}).len()]"#);
   assert_eq!(counts.result.unwrap(), json!([10, 50]));
   for code in [
-    r#"search_schema("  ")"#,
     r#"search_schema(["record"])"#,
     r#"search_schema(["item", "record"], #{limit:1})"#,
-    r#"search_schema("item", #{hints:["record"]})"#,
+  ] {
+    let error = engine.execute(code).result.unwrap_err();
+    assert!(
+      error.contains("search_schema: query must be a string; append extra terms instead of passing an array"),
+      "{error}"
+    );
+  }
+  let error = engine
+    .execute(r#"search_schema("item", #{hints:["record"]})"#)
+    .result
+    .unwrap_err();
+  assert!(
+    error.contains("search_schema: unknown option `hints`; use kinds or limit"),
+    "{error}"
+  );
+  for code in [
+    r#"search_schema("  ")"#,
     r#"search_schema("q",#{kinds:["feild"]})"#,
     r#"search_schema("q",#{kinds:"field"})"#,
     r#"search_schema("q",#{kinds:[]})"#,

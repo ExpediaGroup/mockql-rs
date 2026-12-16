@@ -33,6 +33,17 @@ fn results(index: &SearchIndex, req: &SearchRequest) -> Vec<String> {
 }
 
 #[test]
+fn enriched_question_ranks_forks_and_owner_fields() {
+  let i = index(
+    "type Query { repository: Repository } type Repository { forks: [Repository] owner: User name: String } type User { login: String }",
+  );
+  let req = request("Who copied this repository? Repository forks owner login", &["field"]);
+  let hits = results(&i, &req);
+  assert!(i.graph.get().is_some());
+  assert_eq!(&hits[..3], ["Repository.forks", "Repository.owner", "User.login"]);
+}
+
+#[test]
 fn tied_fields_sort_by_coordinate_not_schema_order() {
   let i = index("type Query { customer:Customer } type Customer { zeta:String alpha:String }");
   let hits = results(&i, &request("customer details", &["field"]));
