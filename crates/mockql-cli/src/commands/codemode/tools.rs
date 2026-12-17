@@ -72,6 +72,9 @@ impl Server {
   /// Paths: shortest_path(get_root_types().query,"User"). References: get_references("User").fields.
   /// Local: validate(source) checks a document. validate_request(request) also checks variable values. Both return errors or [].
   /// Request: #{query: source, variables: #{id: "1"}, operationName: "Film"}. Supply operationName for multiple operations.
+  /// Batch independent discovery in one script, e.g. [get_fields(get_type("User")).map(|f| f.signature), get_input_fields(get_type("Filter")).map(|f| f.signature), get_values(get_type("Status")).map(|v| v.value), get_implementations(get_type("Node")).map(|t| t.name)].
+  /// Opportunistically validate a draft operation locally in the same script result with validate(source) or validate_request(request); [] means no errors, not data.
+  /// Reuse returned evidence and call again only to resolve a specific gap.
   /// Live: execute_operation(request) validates and sends the request to the configured endpoint. See search for availability.
   /// Fresh scope; {result, logs} or {error, logs} up to 32 KiB. Prefer text_only:true to avoid duplicate JSON. Use search for the full API.
   #[tool]
