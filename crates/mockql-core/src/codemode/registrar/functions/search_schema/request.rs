@@ -71,7 +71,18 @@ fn parse_kinds(value: Option<Dynamic>) -> ScriptResult<Vec<&'static str>> {
       .map_err(|_| "search_schema: every kind must be a string")?;
     let name = name.as_str();
     let Some(&kind) = SEARCH_KINDS.iter().find(|&&kind| kind == name) else {
-      return Err(format!("search_schema: unknown kind `{name}`; use {}", SEARCH_KINDS.join(", ")).into());
+      let suggestion = match name {
+        "type" => "did you mean `object` for an object type? ",
+        "enumValue" => "did you mean `enum_value`? ",
+        _ => "",
+      };
+      return Err(
+        format!(
+          "search_schema: unknown kind `{name}`; {suggestion}use {}",
+          SEARCH_KINDS.join(", ")
+        )
+        .into(),
+      );
     };
     if !kinds.contains(&kind) {
       kinds.push(kind);

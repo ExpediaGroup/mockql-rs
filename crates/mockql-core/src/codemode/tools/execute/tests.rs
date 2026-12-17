@@ -934,3 +934,215 @@ fn limits_scripts_and_log_output() {
   assert_eq!(output.result.unwrap(), json!(1));
   assert_eq!(output.logs, ["logs truncated: print output exceeded 64 KiB"]);
 }
+
+fn recovery_runtime() -> ScriptRuntime {
+  let schema = to_schema_with_mock_directive(
+    r#"
+    scalar DateTime
+    directive @tag(label: String) on FIELD
+    enum Status { ACTIVE INACTIVE }
+    input Filter { status: Status limit: Int }
+    interface Node { id: ID! }
+    type User implements Node { id: ID! name: String role: String }
+    type Review implements Node { id: ID! body: String }
+    union SearchResult = User | Review
+    type Query { user(filter: Filter): User node(id: ID!): Node search(term: String): SearchResult stamp: DateTime }
+    "#,
+  )
+  .unwrap();
+  ScriptRuntime::new(schema)
+}
+
+#[test]
+fn property_hints_map_wrong_extended_type_properties_to_real_lookups() {
+  let mut engine = recovery_runtime();
+  for (broken, expected, working) in [
+    (
+      r#"get_type("DateTime").fields"#,
+      "get_fields(get_type(\"User\")).map(|f| f.signature)",
+      r#"get_fields(get_type("DateTime")).map(|f| f.signature)"#,
+    ),
+    (
+      r#"get_type("User").fields"#,
+      "get_fields(get_type(\"User\")).map(|f| f.signature)",
+      r#"get_fields(get_type("User")).map(|f| f.signature)"#,
+    ),
+    (
+      r#"get_type("Node").fields"#,
+      "get_fields(get_type(\"User\")).map(|f| f.signature)",
+      r#"get_fields(get_type("Node")).map(|f| f.signature)"#,
+    ),
+    (
+      r#"get_type("SearchResult").definition"#,
+      "get_implementations",
+      r#"get_implementations(get_type("SearchResult")).map(|t| t.name)"#,
+    ),
+    (
+      r#"get_type("Status").enumValues"#,
+      "get_values(get_type(\"Status\")).map(|v| v.value)",
+      r#"get_values(get_type("Status")).map(|v| v.value)"#,
+    ),
+    (
+      r#"get_type("Status").values"#,
+      "get_values(get_type(\"Status\")).map(|v| v.value)",
+      r#"get_values(get_type("Status")).map(|v| v.value)"#,
+    ),
+    (
+      r#"get_type("Filter").inputFields"#,
+      "get_input_fields(get_type(\"Filter\")).map(|f| f.signature)",
+      r#"get_input_fields(get_type("Filter")).map(|f| f.signature)"#,
+    ),
+  ] {
+    let error = engine.execute(broken).result.unwrap_err();
+    assert!(
+      error.contains("Unknown property") && error.contains(expected),
+      "{broken}: {error}"
+    );
+    assert!(engine.execute(working).result.is_ok(), "{working}");
+  }
+  let sdl = engine.execute(r#"get_type("Node").sdl"#).result.unwrap();
+  assert!(sdl.as_str().unwrap().contains("interface Node"));
+  let implementations = engine
+    .execute(r#"get_implementations(get_type("Node")).map(|t| t.name)"#)
+    .result
+    .unwrap();
+  let names = implementations.as_array().unwrap();
+  assert!(
+    names.contains(&json!("User")) && names.contains(&json!("Review")),
+    "{implementations}"
+  );
+}
+
+#[test]
+fn function_hints_map_string_arguments_and_guessed_names_to_real_functions() {
+  let mut engine = recovery_runtime();
+  for (broken, expected, working) in [
+    (
+      r#"get_input_types("Query.user")"#,
+      "resolve_schema_coordinate(\"Query.search\")",
+      r#"get_input_types(resolve_schema_coordinate("Query.user")).map(|t| t.name)"#,
+    ),
+    (
+      r#"get_implementations("Node")"#,
+      "get_implementations(get_type(\"Node\")).map(|t| t.name)",
+      r#"get_implementations(get_type("Node")).map(|t| t.name)"#,
+    ),
+    (
+      r#"get_values("Status")"#,
+      "get_values(get_type(\"Status\")).map(|v| v.value)",
+      r#"get_values(get_type("Status")).map(|v| v.value)"#,
+    ),
+    (
+      r#"get_input_fields("Filter")"#,
+      "get_input_fields(get_type(\"Filter\")).map(|f| f.signature)",
+      r#"get_input_fields(get_type("Filter")).map(|f| f.signature)"#,
+    ),
+    (
+      r#"get_enum_values(get_type("Status"))"#,
+      "get_values(get_type(\"Status\")).map(|v| v.value)",
+      r#"get_values(get_type("Status")).map(|v| v.value)"#,
+    ),
+    (r#""ABC".to_lowercase()"#, "\"ABC\".to_lower()", r#""ABC".to_lower()"#),
+  ] {
+    let error = engine.execute(broken).result.unwrap_err();
+    assert!(error.contains(expected), "{broken}: {error}");
+    assert!(engine.execute(working).result.is_ok(), "{working}");
+  }
+  assert_eq!(engine.execute(r#""ABC".to_lower()"#).result.unwrap(), json!("abc"));
+  assert_eq!(
+    engine
+      .execute(r#"get_input_types(resolve_schema_coordinate("Query.user")).map(|t| t.name)"#)
+      .result
+      .unwrap(),
+    json!(["Filter", "Status", "Int"])
+  );
+}
+
+#[test]
+fn search_kind_hints_map_common_aliases_without_accepting_them() {
+  let mut engine = recovery_runtime();
+  for (kind, expected) in [
+    ("type", "did you mean `object`"),
+    ("enumValue", "did you mean `enum_value`"),
+  ] {
+    let error = engine
+      .execute(&format!(r#"search_schema("user", #{{kinds:["{kind}"]}})"#))
+      .result
+      .unwrap_err();
+    assert!(
+      error.contains(&format!("unknown kind `{kind}`")) && error.contains(expected),
+      "{error}"
+    );
+  }
+  assert_eq!(
+    engine
+      .execute(r#"search_schema("User", #{kinds:["object"]}).len() > 0"#)
+      .result
+      .unwrap(),
+    json!(true)
+  );
+}
+
+#[test]
+fn return_hints_map_each_graphql_node_kind_to_json_values() {
+  let mut engine = recovery_runtime();
+  for (broken, expected, working, expected_result) in [
+    (
+      r#"get_type("User")"#,
+      "For an ExtendedType use t.name, t.kind, t.sdl, get_fields(t).map(|f| f.signature), get_input_fields(t).map(|f| f.signature), get_values(t).map(|v| v.value) or get_implementations(t).map(|t| t.name)",
+      r#"get_type("User").name"#,
+      json!("User"),
+    ),
+    (
+      r#"[get_type("Status").name, get_type("Status")]"#,
+      "For an ExtendedType",
+      r#"get_values(get_type("Status")).map(|v| v.value)"#,
+      json!(["ACTIVE", "INACTIVE"]),
+    ),
+    (
+      r#"get_fields(get_type("User"))"#,
+      "For a FieldDefinition use f.signature or f.name",
+      r#"get_fields(get_type("User")).map(|f| f.signature)"#,
+      json!(["id: ID!", "name: String", "role: String"]),
+    ),
+    (
+      r#"get_input_fields(get_type("Filter"))"#,
+      "For an InputValueDefinition use a.signature or a.name",
+      r#"get_input_fields(get_type("Filter")).map(|f| f.signature)"#,
+      json!(["status: Status", "limit: Int"]),
+    ),
+    (
+      r#"get_values(get_type("Status"))"#,
+      "For an EnumValueDefinition use v.value",
+      r#"get_values(get_type("Status")).map(|v| v.value)"#,
+      json!(["ACTIVE", "INACTIVE"]),
+    ),
+    (
+      r#"get_directive_definitions_by_pattern("tag")"#,
+      "For a DirectiveDefinition use d.name, d.locations or d.arguments.map(|a| a.signature)",
+      r#"get_directive_definitions_by_pattern("tag").map(|d| d.name)"#,
+      json!(["tag"]),
+    ),
+    (
+      r#"get_fields(get_type("User"))[0].type"#,
+      "For a Type use t.text, t.named_type or t.type_kind",
+      r#"get_fields(get_type("User"))[0].type.text"#,
+      json!("ID!"),
+    ),
+    (
+      r#"parse("{ user { id } }")"#,
+      "Use print_ast(doc), visit(doc, #{}) or validate(source)",
+      r#"validate("{ user { id } }")"#,
+      json!([]),
+    ),
+  ] {
+    let error = engine.execute(broken).result.unwrap_err();
+    assert!(
+      error.contains("Return JSON-compatible values") && error.contains(expected),
+      "{broken}: {error}"
+    );
+    assert_eq!(engine.execute(working).result.unwrap(), expected_result, "{working}");
+  }
+  let printed = engine.execute(r#"print_ast(parse("{ user { id } }"))"#).result.unwrap();
+  assert!(printed.as_str().unwrap().contains("user"));
+}
