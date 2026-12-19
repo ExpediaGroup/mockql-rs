@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-d7a6a113.js";
+            window.path_to_searchindex_js = "searchindex-fbb551e6.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-1f2d5a1c.js"></script>
@@ -685,13 +685,14 @@ hits.map(|hit| [hit.coordinate, hit.definition.type.named_type])
 </tbody>
 </table>
 </div>
+<p>Aliases: <code>type</code> maps to <code>object</code>, and <code>enumValue</code> maps to <code>enum_value</code>.</p>
 <h2 id="return-types"><a class="header" href="#return-types">Return types</a></h2>
 <p><code>type.text</code> preserves list and non-null markers. <code>type.named_type</code> strips them. For <code>FilmCharactersConnection.characters</code>, the two values are <code>[Person]</code> and <code>Person</code>.</p>
 <pre><code class="language-rhai">let field = get_field(get_type("FilmCharactersConnection"), "characters");
 let person = get_type(field.type.named_type);
 get_fields(person).extract(0, 5).map(|f| #{ name: f.name, type: f.type.text })
 </code></pre>
-<p><code>get_implementations</code> lists the possible concrete types for both interfaces and unions:</p>
+<p><code>get_implementations</code> (alias <code>get_possible_types</code>) lists the possible concrete types for both interfaces and unions:</p>
 <pre><code class="language-rhai">get_implementations(get_type("Node")).map(|t| t.name)
 </code></pre>
 <h2 id="paths-and-references"><a class="header" href="#paths-and-references">Paths and references</a></h2>
