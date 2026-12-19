@@ -13,11 +13,12 @@
 // limitations under the License.
 
 use super::super::ScriptResult;
+use super::super::get_type::lookup_type;
 use super::super::utilities::matches_pattern;
 use apollo_compiler::ast::FieldDefinition;
 use apollo_compiler::collections::IndexMap;
 use apollo_compiler::schema::{Component, ExtendedType};
-use apollo_compiler::{Name, Node};
+use apollo_compiler::{Name, Node, Schema};
 use rhai::Dynamic;
 
 pub(in super::super) fn fields(ty: &ExtendedType) -> Option<&IndexMap<Name, Component<FieldDefinition>>> {
@@ -28,13 +29,23 @@ pub(in super::super) fn fields(ty: &ExtendedType) -> Option<&IndexMap<Name, Comp
   }
 }
 
-pub(in super::super) fn matching_fields(ty: &ExtendedType, pattern: &str) -> Dynamic {
+pub(in super::super) fn matching_fields<'a>(
+  ty: &'a ExtendedType,
+  pattern: &'a str,
+) -> impl Iterator<Item = Node<FieldDefinition>> + 'a {
   fields(ty)
     .into_iter()
     .flatten()
     .filter(|(name, _)| matches_pattern(name.as_str(), pattern))
     .map(|(_, field)| field.node.clone())
-    .collect()
+}
+
+pub(super) fn get_fields(ty: &ExtendedType) -> Dynamic {
+  Dynamic::from_iter(matching_fields(ty, ""))
+}
+
+pub(super) fn get_fields_by_name(schema: &Schema, name: &str) -> ScriptResult<Dynamic> {
+  Ok(get_fields(lookup_type(schema, "get_fields", name)?))
 }
 
 pub(super) fn get_field(ty: &ExtendedType, name: &str) -> ScriptResult<Node<FieldDefinition>> {

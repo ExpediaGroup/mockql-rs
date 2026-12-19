@@ -49,7 +49,7 @@ type ImplementerIndex = OnceCell<HashMap<Name, Implementers>>;
 pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, context: Rc<super::ScriptContext>) {
   execute_operation::register(module, schema, context);
   get_directive_definitions_by_pattern::register(module, schema);
-  get_fields::register(module);
+  get_fields::register(module, schema);
   let implementers = Rc::new(ImplementerIndex::new());
   get_implementations::register(module, schema, Rc::clone(&implementers));
   get_input_fields::register(module);

@@ -38,12 +38,16 @@ Pattern searches match part of a name and ignore case. An empty string matches e
 }
 ```
 
-`signature` includes the field name, arguments, defaults, and return type. This script also returns the first five fields on each return type.
+To inspect all three roots, map the result directly. Matches appear in query, mutation, then subscription order. `operation` distinguishes roots even when fields share a name, `coordinate` uses the schema's actual root type, and `definition` provides the full field definition.
+
+`get_fields` accepts either an exact type name or a type from `get_type`. This script returns each signature and the first five fields on its return type.
 
 ```rhai
-get_root_fields_by_pattern("film").query.map(|f| #{
+get_root_fields_by_pattern("film").map(|f| #{
+	operation: f.operation,
+	coordinate: f.coordinate,
 	field: f.signature,
-	children: get_fields(get_type(f.type.named_type)).extract(0, 5).map(|c| c.signature)
+	children: get_fields(f.type.named_type).extract(0, 5).map(|c| c.signature)
 })
 ```
 

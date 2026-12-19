@@ -16,33 +16,32 @@ use super::super::get_fields::matching_fields;
 use crate::codemode::registrar::types::RootFields;
 use apollo_compiler::Schema;
 use apollo_compiler::ast::OperationType;
-use rhai::Dynamic;
+
+const OPERATIONS: [OperationType; 3] = [
+  OperationType::Query,
+  OperationType::Mutation,
+  OperationType::Subscription,
+];
 
 pub(super) fn get_root_types(schema: &Schema) -> rhai::Map {
-  [
-    OperationType::Query,
-    OperationType::Mutation,
-    OperationType::Subscription,
-  ]
-  .into_iter()
-  .filter_map(|kind| {
-    schema
-      .root_operation(kind)
-      .map(|name| (kind.to_string().into(), name.to_string().into()))
-  })
-  .collect()
+  OPERATIONS
+    .into_iter()
+    .filter_map(|kind| {
+      schema
+        .root_operation(kind)
+        .map(|name| (kind.to_string().into(), name.to_string().into()))
+    })
+    .collect()
 }
 
 pub(super) fn get_root_fields_by_pattern(schema: &Schema, pattern: &str) -> RootFields {
-  let root = |kind| {
-    schema
-      .root_operation(kind)
-      .map(|name| matching_fields(&schema.types[name], pattern))
-      .unwrap_or_else(|| Dynamic::from_array(vec![]))
-  };
-  RootFields {
-    query: root(OperationType::Query),
-    mutation: root(OperationType::Mutation),
-    subscription: root(OperationType::Subscription),
+  let mut roots = RootFields::default();
+  for kind in OPERATIONS {
+    if let Some(name) = schema.root_operation(kind) {
+      for field in matching_fields(&schema.types[name], pattern) {
+        roots.push(kind, name, field);
+      }
+    }
   }
+  roots
 }

@@ -164,7 +164,77 @@ fn indexes_root_groups_by_operation_kind_and_identifies_one_of_inputs() {
       .result
       .is_err()
   );
-  assert!(crate::codemode::reference().contains("RootFields {"));
+  let reference = crate::codemode::reference();
+  assert!(reference.contains("RootFields {"));
+  assert!(reference.contains("RootField {"));
+  assert!(reference.contains("map(roots: RootFields, mapper: Fn) -> [Dynamic]"));
+}
+
+#[test]
+fn get_fields_by_name_matches_typed_lookup() {
+  let schema = to_schema_with_mock_directive(
+    "schema { query: Catalog }
+     interface Node { id: ID! }
+     type Product implements Node { id: ID! name: String }
+     type Catalog { product: Product }",
+  )
+  .unwrap();
+  let result = ScriptRuntime::new(schema).execute(
+    r#"
+    let name = get_fields(get_root_types().query)[0].type.named_type;
+    [get_fields(name).map(|f| f.signature), get_fields(get_type(name)).map(|f| f.signature),
+     get_fields("Node").map(|f| f.signature), get_fields(get_type("Node")).map(|f| f.signature), get_fields("ID")]
+  "#,
+  );
+  assert_eq!(
+    result.result.unwrap(),
+    json!([
+      ["id: ID!", "name: String"],
+      ["id: ID!", "name: String"],
+      ["id: ID!"],
+      ["id: ID!"],
+      []
+    ])
+  );
+}
+
+#[test]
+fn mapping_root_fields_keeps_operation_and_declaring_type() {
+  let schema = to_schema_with_mock_directive(
+    "schema { query: Read mutation: Write subscription: Watch }
+     type Read { item(id: ID!): String items: [String!]! other: ID }
+     type Write { item: Boolean }
+     type Watch { item: ID! }",
+  )
+  .unwrap();
+  let mut runtime = ScriptRuntime::new(schema);
+  let output = runtime.execute(
+    r#"
+    let roots = get_root_fields_by_pattern("ItEm");
+    let mapped = roots.map(|f| [f.operation, f.coordinate, f.name, f.signature, f.type.named_type]);
+    [mapped, roots.query[0].signature, roots["mutation"][0].name, roots.subscription[0].signature,
+     roots.map(|f| f.definition.argument_count),
+     get_root_fields_by_pattern("absent").map(|f| f.signature)]
+    "#,
+  );
+  assert_eq!(
+    output.result.unwrap(),
+    json!([
+      [
+        ["query", "Read.item", "item", "item(id: ID!): String", "String"],
+        ["query", "Read.items", "items", "items: [String!]!", "String"],
+        ["mutation", "Write.item", "item", "item: Boolean", "Boolean"],
+        ["subscription", "Watch.item", "item", "item: ID!", "ID"]
+      ],
+      "item(id: ID!): String",
+      "item",
+      "item: ID!",
+      [1, 0, 0, 0],
+      []
+    ])
+  );
+  let error = runtime.execute(r#"get_root_fields_by_pattern("item").map(|f| { throw f.coordinate; })"#);
+  assert!(error.result.unwrap_err().contains("Read.item"));
 }
 
 #[test]
@@ -174,8 +244,19 @@ fn standard_directive_names_and_recovery_hints_are_unambiguous() {
     .execute(r#"let d=get_directive_definitions_by_pattern("oneOf")[0]; [d.is_builtin,d.is_injected]"#);
   assert_eq!(result.result.unwrap(), json!([true, false]));
   for (code, expected) in [
-    (r#"get_type("user")"#, "did you mean `User`"),
-    (r#"get_fields("User")"#, "get_fields(get_type"),
+    (
+      r#"get_type("user")"#,
+      "get_type: schema has no type named `user`; did you mean `User`?",
+    ),
+    (
+      r#"get_fields("user")"#,
+      "get_fields: schema has no type named `user`; did you mean `User`?",
+    ),
+    (
+      r#"get_fields("Missing")"#,
+      "get_fields: schema has no type named `Missing`; use get_types_by_pattern to find names",
+    ),
+    ("get_fields(42)", r#"get_fields("User").map(|f| f.signature)"#),
     (
       r#"visit(parse("{me{name}}"),#{feild:|f|print(f.name)})"#,
       "unknown callback `feild`",
