@@ -12,7 +12,7 @@ Send the script as `code`. Its last expression is the result. If your client onl
 ## Choose a starting point
 
 - For an exact type or field, use `get_type("Repository")` or `resolve_schema_coordinate("Repository.forks")`.
-- For the possible concrete types of an interface or union, use `get_implementations(get_type("Node")).map(|t| t.name)`.
+- For the possible concrete types of an interface or union, use `get_implementations(get_type("Node")).map(|t| t.name)` (alias: `get_possible_types`).
 - If you know part of a root field name, use `get_root_fields_by_pattern("repo")`. Root type names vary by schema, so use `get_root_types()` instead of assuming `Query` or `Mutation`.
 - For a question in everyday language, use `search_schema` inside `execute`.
 
@@ -29,6 +29,8 @@ Use `kinds` to filter before MockQL applies `limit`. Omit it if you don't know w
 | Types | `object`, `interface`, `union`, `enum`, `input_object`, `scalar` |
 | Members | `field`, `argument`, `input_field`, `enum_value` |
 | Directives | `directive`, `directive_argument` |
+
+Kind aliases: `type` maps to `object`; `enumValue` maps to `enum_value`.
 
 On GitHub, "report a bug" can mean "create an issue". Inspect each candidate's required fields and up to three arguments that accept it:
 

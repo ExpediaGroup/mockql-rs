@@ -70,19 +70,13 @@ fn parse_kinds(value: Option<Dynamic>) -> ScriptResult<Vec<&'static str>> {
       .as_immutable_string_ref()
       .map_err(|_| "search_schema: every kind must be a string")?;
     let name = name.as_str();
-    let Some(&kind) = SEARCH_KINDS.iter().find(|&&kind| kind == name) else {
-      let suggestion = match name {
-        "type" => "did you mean `object` for an object type? ",
-        "enumValue" => "did you mean `enum_value`? ",
-        _ => "",
-      };
-      return Err(
-        format!(
-          "search_schema: unknown kind `{name}`; {suggestion}use {}",
-          SEARCH_KINDS.join(", ")
-        )
-        .into(),
-      );
+    let canonical = match name {
+      "type" => "object",
+      "enumValue" => "enum_value",
+      _ => name,
+    };
+    let Some(&kind) = SEARCH_KINDS.iter().find(|&&kind| kind == canonical) else {
+      return Err(format!("search_schema: unknown kind `{name}`; use {}", SEARCH_KINDS.join(", ")).into());
     };
     if !kinds.contains(&kind) {
       kinds.push(kind);
@@ -106,6 +100,15 @@ mod tests {
     let phrase = "é".repeat(250);
     assert!(SearchRequest::parse(phrase.clone().into(), Map::new()).is_ok());
     assert!(SearchRequest::parse(format!(" {phrase}").into(), Map::new()).is_err());
+  }
+
+  #[test]
+  fn accepts_common_kind_aliases() {
+    for (alias, canonical) in [("type", "object"), ("enumValue", "enum_value")] {
+      let options = Map::from_iter([("kinds".into(), Dynamic::from_iter([alias]))]);
+      let request = SearchRequest::parse("query".into(), options).unwrap();
+      assert_eq!(request.kinds, [canonical]);
+    }
   }
 
   #[test]

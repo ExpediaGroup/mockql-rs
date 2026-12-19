@@ -136,6 +136,7 @@ fn function_hint(signature: &str) -> Option<&'static str> {
       "Pass a field, directive, argument or input field definition: get_input_types(resolve_schema_coordinate(\"Query.search\")).map(|t| t.name)",
     ),
     "get_implementations" => Some("Pass a type, not its name: get_implementations(get_type(\"Node\")).map(|t| t.name)"),
+    "get_possible_types" => Some("Pass a type, not its name: get_possible_types(get_type(\"Node\")).map(|t| t.name)"),
     "get_values" => Some("Pass a type, not its name: get_values(get_type(\"Status\")).map(|v| v.value)"),
     "get_input_fields" => {
       Some("Pass a type, not its name: get_input_fields(get_type(\"Filter\")).map(|f| f.signature)")
@@ -169,7 +170,7 @@ fn property_hint(message: &str) -> Option<String> {
           .into(),
       ),
       "possibleTypes" | "possible_types" => Some(
-        "Use get_implementations(t) for interfaces and unions: get_implementations(get_type(\"Node\")).map(|t| t.name)"
+        "Use get_implementations(t) or get_possible_types(t) for interfaces and unions: get_implementations(get_type(\"Node\")).map(|t| t.name)"
           .into(),
       ),
       "signature" => Some(

@@ -1002,15 +1002,17 @@ fn property_hints_map_wrong_extended_type_properties_to_real_lookups() {
   }
   let sdl = engine.execute(r#"get_type("Node").sdl"#).result.unwrap();
   assert!(sdl.as_str().unwrap().contains("interface Node"));
-  let implementations = engine
-    .execute(r#"get_implementations(get_type("Node")).map(|t| t.name)"#)
-    .result
-    .unwrap();
-  let names = implementations.as_array().unwrap();
-  assert!(
-    names.contains(&json!("User")) && names.contains(&json!("Review")),
-    "{implementations}"
-  );
+  for name in ["get_implementations", "get_possible_types"] {
+    let implementations = engine
+      .execute(&format!(r#"{name}(get_type("Node")).map(|t| t.name)"#))
+      .result
+      .unwrap();
+    let names = implementations.as_array().unwrap();
+    assert!(
+      names.contains(&json!("User")) && names.contains(&json!("Review")),
+      "{name}: {implementations}"
+    );
+  }
 }
 
 #[test]
@@ -1026,6 +1028,11 @@ fn function_hints_map_string_arguments_and_guessed_names_to_real_functions() {
       r#"get_implementations("Node")"#,
       "get_implementations(get_type(\"Node\")).map(|t| t.name)",
       r#"get_implementations(get_type("Node")).map(|t| t.name)"#,
+    ),
+    (
+      r#"get_possible_types("Node")"#,
+      "get_possible_types(get_type(\"Node\")).map(|t| t.name)",
+      r#"get_possible_types(get_type("Node")).map(|t| t.name)"#,
     ),
     (
       r#"get_values("Status")"#,
@@ -1059,28 +1066,17 @@ fn function_hints_map_string_arguments_and_guessed_names_to_real_functions() {
 }
 
 #[test]
-fn search_kind_hints_map_common_aliases_without_accepting_them() {
+fn search_kind_aliases_map_to_canonical_kinds() {
   let mut engine = recovery_runtime();
-  for (kind, expected) in [
-    ("type", "did you mean `object`"),
-    ("enumValue", "did you mean `enum_value`"),
-  ] {
-    let error = engine
-      .execute(&format!(r#"search_schema("user", #{{kinds:["{kind}"]}})"#))
+  for (query, kind, canonical) in [("User", "type", "object"), ("Status.ACTIVE", "enumValue", "enum_value")] {
+    let result = engine
+      .execute(&format!(
+        r#"let hits = search_schema("{query}", #{{kinds:["{kind}"]}}); let canonical = search_schema("{query}", #{{kinds:["{canonical}"]}}); [hits.len() > 0, hits.map(|h| h.coordinate) == canonical.map(|h| h.coordinate)]"#
+      ))
       .result
-      .unwrap_err();
-    assert!(
-      error.contains(&format!("unknown kind `{kind}`")) && error.contains(expected),
-      "{error}"
-    );
+      .unwrap();
+    assert_eq!(result, json!([true, true]), "{kind}");
   }
-  assert_eq!(
-    engine
-      .execute(r#"search_schema("User", #{kinds:["object"]}).len() > 0"#)
-      .result
-      .unwrap(),
-    json!(true)
-  );
 }
 
 #[test]
