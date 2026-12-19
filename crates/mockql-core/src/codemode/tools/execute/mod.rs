@@ -131,7 +131,7 @@ impl ScriptRuntime {
 fn function_hint(signature: &str) -> Option<&'static str> {
   let (name, _) = signature.split_once(" (")?;
   match name {
-    "get_fields" => Some("Pass a type, not its name: get_fields(get_type(\"User\")).map(|f| f.signature)"),
+    "get_fields" => Some("Pass a type or its exact name: get_fields(\"User\").map(|f| f.signature)"),
     "get_input_types" => Some(
       "Pass a field, directive, argument or input field definition: get_input_types(resolve_schema_coordinate(\"Query.search\")).map(|t| t.name)",
     ),

@@ -16,12 +16,20 @@ use super::super::ScriptResult;
 use apollo_compiler::Schema;
 use apollo_compiler::schema::ExtendedType;
 
-pub(super) fn get_type(schema: &Schema, name: &str) -> ScriptResult<ExtendedType> {
-  schema.types.get(name).cloned().ok_or_else(|| {
+pub(in super::super) fn lookup_type<'s>(
+  schema: &'s Schema,
+  caller: &str,
+  name: &str,
+) -> ScriptResult<&'s ExtendedType> {
+  schema.types.get(name).ok_or_else(|| {
     if let Some(found) = schema.types.keys().find(|n| n.eq_ignore_ascii_case(name)) {
-      format!("get_type: schema has no type named `{name}`; did you mean `{found}`?").into()
+      format!("{caller}: schema has no type named `{name}`; did you mean `{found}`?").into()
     } else {
-      format!("get_type: schema has no type named `{name}`; use get_types_by_pattern to find names").into()
+      format!("{caller}: schema has no type named `{name}`; use get_types_by_pattern to find names").into()
     }
   })
+}
+
+pub(super) fn get_type(schema: &Schema, name: &str) -> ScriptResult<ExtendedType> {
+  lookup_type(schema, "get_type", name).cloned()
 }

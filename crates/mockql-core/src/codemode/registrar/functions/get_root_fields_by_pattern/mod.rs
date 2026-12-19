@@ -33,10 +33,9 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
     .in_global_namespace()
     .with_params_info(["pattern: String", "RootFields"])
     .with_comments([
-      "/// Match root fields by name. Read roots.query or roots[\"query\"], likewise mutation and subscription.",
-      "/// Example: get_root_fields_by_pattern(\"trip\").query.map(|f| #{",
-      "///   field: f.signature, children: get_fields(get_type(f.type.named_type)).extract(0, 5).map(|c| c.signature)",
-      "/// })",
+      "/// Match root fields by case-insensitive name. Group with roots.query or roots[\"query\"], likewise mutation and subscription.",
+      "/// Example: get_root_fields_by_pattern(\"trip\").map(|f| #{operation: f.operation, coordinate: f.coordinate,",
+      "///   field: f.signature, children: get_fields(f.type.named_type).extract(0, 5).map(|c| c.signature)})",
     ])
     .set_into_module(module, move |pattern: &str| {
       definition::get_root_fields_by_pattern(&schema, pattern)

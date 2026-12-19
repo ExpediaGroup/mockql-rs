@@ -14,6 +14,8 @@
 
 mod definition;
 
+pub(super) use definition::lookup_type;
+
 use apollo_compiler::Schema;
 use apollo_compiler::validation::Valid;
 use rhai::{FuncRegistration, Module};
