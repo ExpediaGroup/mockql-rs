@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-fbb551e6.js";
+            window.path_to_searchindex_js = "searchindex-49b8e698.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-1f2d5a1c.js"></script>
@@ -643,10 +643,13 @@ Content-Type: application/json
 	"code": "get_root_fields_by_pattern(\"film\").query.map(|f| f.signature)"
 }
 </code></pre>
-<p><code>signature</code> includes the field name, arguments, defaults, and return type. This script also returns the first five fields on each return type.</p>
-<pre><code class="language-rhai">get_root_fields_by_pattern("film").query.map(|f| #{
+<p>To inspect all three roots, map the result directly. Matches appear in query, mutation, then subscription order. <code>operation</code> distinguishes roots even when fields share a name, <code>coordinate</code> uses the schema’s actual root type, and <code>definition</code> provides the full field definition.</p>
+<p><code>get_fields</code> accepts either an exact type name or a type from <code>get_type</code>. This script returns each signature and the first five fields on its return type.</p>
+<pre><code class="language-rhai">get_root_fields_by_pattern("film").map(|f| #{
+	operation: f.operation,
+	coordinate: f.coordinate,
 	field: f.signature,
-	children: get_fields(get_type(f.type.named_type)).extract(0, 5).map(|c| c.signature)
+	children: get_fields(f.type.named_type).extract(0, 5).map(|c| c.signature)
 })
 </code></pre>
 <h2 id="schema-search"><a class="header" href="#schema-search">Schema search</a></h2>
