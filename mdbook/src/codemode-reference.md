@@ -82,6 +82,8 @@ hits.map(|hit| [hit.coordinate, hit.definition.type.named_type])
 | Fields and values | `field`, `argument`, `input_field`, `enum_value` |
 | Directives | `directive`, `directive_argument` |
 
+Aliases: `type` maps to `object`, and `enumValue` maps to `enum_value`.
+
 ## Return types
 
 `type.text` preserves list and non-null markers. `type.named_type` strips them. For `FilmCharactersConnection.characters`, the two values are `[Person]` and `Person`.
@@ -92,7 +94,7 @@ let person = get_type(field.type.named_type);
 get_fields(person).extract(0, 5).map(|f| #{ name: f.name, type: f.type.text })
 ```
 
-`get_implementations` lists the possible concrete types for both interfaces and unions:
+`get_implementations` (alias `get_possible_types`) lists the possible concrete types for both interfaces and unions:
 
 ```rhai
 get_implementations(get_type("Node")).map(|t| t.name)
