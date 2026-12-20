@@ -18,7 +18,7 @@ apollo-compiler.workspace = true
 axum.workspace = true
 clap.workspace = true
 humantime.workspace = true
-mockql-core = { path = "../mockql-core", version = "=0.7.1", features = ["code-mode"] }
+mockql-core = { path = "../mockql-core", version = "=0.8.0", features = ["code-mode"] }
 reqwest.workspace = true
 rmcp.workspace = true
 schemars.workspace = true
