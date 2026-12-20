@@ -14,9 +14,14 @@
 
 //! Each function folder pairs its Rhai registration with its GraphQL implementation.
 
+mod describe_type;
 mod execute_operation;
+mod find_paths;
+mod find_references;
+mod follow_fields;
 mod get_directive_definitions_by_pattern;
 mod get_fields;
+mod get_fields_by_pattern;
 mod get_implementations;
 mod get_input_fields;
 mod get_input_types;
@@ -26,6 +31,7 @@ mod get_root_fields_by_pattern;
 mod get_type;
 mod get_types_by_pattern;
 mod get_values;
+mod options;
 mod parse;
 mod print_ast;
 mod resolve_schema_coordinate;
@@ -47,15 +53,21 @@ type ScriptResult<T> = Result<T, Box<EvalAltResult>>;
 type ImplementerIndex = OnceCell<HashMap<Name, Implementers>>;
 
 pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, context: Rc<super::ScriptContext>) {
+  let implementers = Rc::new(ImplementerIndex::new());
+  describe_type::register(module, schema, Rc::clone(&implementers));
   execute_operation::register(module, schema, context);
+  find_paths::register(module, schema, Rc::clone(&implementers));
+  let references = Rc::new(get_references::ReferenceIndex::new());
+  find_references::register(module, schema, Rc::clone(&references));
+  follow_fields::register(module, schema, Rc::clone(&implementers));
   get_directive_definitions_by_pattern::register(module, schema);
   get_fields::register(module, schema);
-  let implementers = Rc::new(ImplementerIndex::new());
+  get_fields_by_pattern::register(module, schema);
   get_implementations::register(module, schema, Rc::clone(&implementers));
   get_input_fields::register(module);
   get_input_types::register(module, schema);
   get_interfaces::register(module, schema);
-  get_references::register(module, schema);
+  get_references::register(module, schema, references);
   get_root_fields_by_pattern::register(module, schema);
   get_type::register(module, schema);
   get_types_by_pattern::register(module, schema);

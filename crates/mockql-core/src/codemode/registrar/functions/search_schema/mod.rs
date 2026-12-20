@@ -19,6 +19,8 @@ mod coordinates;
 mod definition;
 mod index;
 mod request;
+#[cfg(test)]
+mod tests;
 
 use crate::codemode::registrar::{DEFAULT_SEARCH_LIMIT, MAX_PHRASE_BYTES, MAX_SEARCH_LIMIT, SEARCH_KINDS};
 use apollo_compiler::Schema;
@@ -44,10 +46,11 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
     .in_global_namespace()
     .with_params_info(["query: String", "options: Map", "[SearchResult]"])
     .with_comments([
-      format!(
-        "/// A multiword query follows return types for field-only or object/interface searches. Options: #{{kinds: [\"field\"], limit: {DEFAULT_SEARCH_LIMIT}}}."
+      &format!(
+        "/// A multiword query follows return types for field-only or object/interface searches. Options: #{{kinds: [\"field\"], limit: {DEFAULT_SEARCH_LIMIT}, on: \"OwnerType\"}}."
       ),
-      format!(
+      "/// `on` takes an exact case-sensitive object or interface name, implies kinds: [\"field\"], and ranks that owner's output fields lexically (no return-type graph) before the limit.",
+      &format!(
         "/// Limit 1–{MAX_SEARCH_LIMIT}, default {DEFAULT_SEARCH_LIMIT}. Kinds: {}.",
         SEARCH_KINDS.join(", ")
       ),

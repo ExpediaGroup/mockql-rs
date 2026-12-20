@@ -37,6 +37,7 @@ pub(super) struct SearchIndex {
   searcher: Searcher,
   candidates: Vec<Candidate>,
   kind: Field,
+  owner: Field,
   exact: Field,
   name: Field,
   context: Field,
@@ -49,6 +50,7 @@ impl SearchIndex {
     let mut builder = tantivy::schema::Schema::builder();
     let id = builder.add_u64_field(ID_FIELD, FAST);
     let kind = builder.add_text_field("kind", STRING);
+    let owner = builder.add_text_field("owner", STRING);
     let exact = builder.add_text_field("coordinate", STRING);
     let text = |tokenizer| {
       TextOptions::default().set_indexing_options(
@@ -75,6 +77,9 @@ impl SearchIndex {
         name => split_identifiers(entry.name),
         context => split_identifiers(&entry.candidate.coordinate),
       );
+      if let Some(entry_owner) = entry.owner {
+        document.add_text(owner, entry_owner);
+      }
       if !entry.related_names.is_empty() {
         document.add_text(context, split_identifiers(&entry.related_names.join(" ")));
       }
@@ -91,6 +96,7 @@ impl SearchIndex {
       searcher: index.reader()?.searcher(),
       candidates,
       kind,
+      owner,
       exact,
       name,
       context,
@@ -101,17 +107,17 @@ impl SearchIndex {
   pub(super) fn search(&self, request: &SearchRequest) -> tantivy::Result<Vec<Candidate>> {
     let ids = match self.discover(request)? {
       Some(ids) => ids,
-      None => self.lexical(&request.query, &request.kinds, request.limit)?,
+      None => self.lexical(&request.query, &request.kinds, request.owner.as_deref(), request.limit)?,
     };
     Ok(ids.into_iter().map(|id| self.candidates[id].clone()).collect())
   }
 
-  fn lexical(&self, phrase: &str, kinds: &[&str], limit: usize) -> tantivy::Result<Vec<usize>> {
+  fn lexical(&self, phrase: &str, kinds: &[&str], owner: Option<&str>, limit: usize) -> tantivy::Result<Vec<usize>> {
     let top = TopDocs::with_limit(limit).order_by((
       (SortBySimilarityScore, Order::Desc),
       (SortByStaticFastValue::<u64>::for_field(ID_FIELD), Order::Asc),
     ));
-    let query = self.phrase_query(phrase, kinds)?;
+    let query = self.phrase_query(phrase, kinds, owner)?;
     self
       .searcher
       .search(&query, &top)?
@@ -123,7 +129,7 @@ impl SearchIndex {
       .collect()
   }
 
-  fn phrase_query(&self, phrase: &str, kinds: &[&str]) -> tantivy::Result<BooleanQuery> {
+  fn phrase_query(&self, phrase: &str, kinds: &[&str], owner: Option<&str>) -> tantivy::Result<BooleanQuery> {
     let exact = TermQuery::new(Term::from_field_text(self.exact, phrase), IndexRecordOption::Basic);
     let mut clauses: Vec<Box<dyn Query>> = vec![Box::new(BoostQuery::new(Box::new(exact), 100.0))];
     let text = split_identifiers(phrase);
@@ -137,11 +143,22 @@ impl SearchIndex {
       clauses.push(Box::new(BoostQuery::new(Box::new(query), boost)));
     }
     let query = BooleanQuery::union(clauses);
-    if kinds.is_empty() {
-      return Ok(query);
+    let filter: Option<Box<dyn Query>> = if let Some(owner) = owner {
+      Some(Box::new(TermQuery::new(
+        Term::from_field_text(self.owner, owner),
+        IndexRecordOption::Basic,
+      )))
+    } else if !kinds.is_empty() {
+      Some(Box::new(TermSetQuery::new(
+        kinds.iter().map(|k| Term::from_field_text(self.kind, k)),
+      )))
+    } else {
+      None
+    };
+    match filter {
+      Some(filter) => Ok(BooleanQuery::intersection(vec![Box::new(query), filter])),
+      None => Ok(query),
     }
-    let filter = TermSetQuery::new(kinds.iter().map(|k| Term::from_field_text(self.kind, k)));
-    Ok(BooleanQuery::intersection(vec![Box::new(query), Box::new(filter)]))
   }
 }
 
@@ -175,6 +192,7 @@ mod tests {
       .search(&SearchRequest {
         query: query.into(),
         kinds: vec![kind],
+        owner: None,
         limit,
       })
       .unwrap()

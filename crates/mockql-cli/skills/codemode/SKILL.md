@@ -11,9 +11,11 @@ Send the script as `code`. Its last expression is the result. If your client onl
 
 ## Choose a starting point
 
-- For an exact type or field, use `get_type("Repository")` or `resolve_schema_coordinate("Repository.forks")`.
+- For an exact type summary, use `describe_type("Repository", #{limit: 10})`; use `get_type("Repository")` for the native definition or SDL, and `resolve_schema_coordinate("Repository.forks")` for one field.
+- To find fields when you know only part of a name, use `get_fields_by_pattern("Repository", ["fork", "name"]).map(|f| f.signature)`. `get_fields` accepts either a type name or a type from `get_type`.
 - For the possible concrete types of an interface or union, use `get_implementations(get_type("Node")).map(|t| t.name)` (alias: `get_possible_types`).
 - If you know part of a root field name, use `get_root_fields_by_pattern("repo")`. Root type names vary by schema, so use `get_root_types()` instead of assuming `Query` or `Mutation`.
+- For direct references, use `find_references("Repository", #{kinds: ["field"], limit: 5}).items`; `get_references("Repository")` returns grouped coordinate strings.
 - For a question in everyday language, use `search_schema` inside `execute`.
 
 ## Semantic search for types and fields
@@ -22,7 +24,7 @@ Send the script as `code`. Its last expression is the result. If your client onl
 
 As you write the script, infer the GraphQL types, fields, and relationships needed to answer the question, even when it already uses domain terminology. Append the most relevant identifiers to the question in the same string, e.g. `"Who copied this repository? Repository forks owner login"`. Avoid redundant terms and extra calls for synonyms. Verify guesses against the returned definitions.
 
-Use `kinds` to filter before MockQL applies `limit`. Omit it if you don't know which kinds to search.
+Use `kinds` to filter before MockQL applies `limit`. Omit it if you don't know which kinds to search. When you know the owner type, add `on: "Repository"` to search only that exact object or interface's fields before lexical ranking and `limit`; omit `kinds` or pass `["field"]`.
 
 | Target | Kinds |
 | --- | --- |
@@ -41,47 +43,41 @@ let hits = search_schema(
 );
 hits.map(|hit| #{
 	input: hit.name,
-	used_by: get_references(hit.name).arguments.extract(0, 3),
-	required: get_input_fields(hit.definition).filter(|f| f.is_required).map(|f| f.signature)
+	used_by: find_references(hit.name, #{kinds: ["argument"], limit: 3}).items.map(|r| r.coordinate),
+	summary: describe_type(hit.name, #{limit: 5})
 })
 ```
 
-Choose `CreateIssueInput` because `Mutation.createIssue(input:)` accepts it. It requires `repositoryId` and `title`.
+Choose `CreateIssueInput` because `Mutation.createIssue(input:)` accepts it. Its summary lists required fields, including `repositoryId` and `title`.
 
 ## Follow return types in the same script
 
-For "How can I page through a repository's forks?", inspect the arguments and follow the return type to `pageInfo`:
+For "How can I page through a repository's forks?", inspect the field hits and follow the return type to `pageInfo`:
 
 ```rhai
 let hits = search_schema(
 	"How can I page through a repository's forks? Repository forks pageInfo",
 	#{kinds: ["field"], limit: 5}
 );
-let evidence = [];
-for hit in hits {
-	let field = hit.definition;
-	let args = field.arguments.filter(|a| a.is_required || ["first", "after"].contains(a.name));
-	let children = get_fields(get_type(field.type.named_type));
-	for info in children.filter(|f| f.name == "pageInfo") {
-		let paging = get_fields(get_type(info.type.named_type));
-		evidence.push(#{
-			coordinate: hit.coordinate,
-			arguments: args.map(|a| a.signature),
-			pageInfo: paging.filter(|f| ["hasNextPage", "endCursor"].contains(f.name)).map(|f| f.signature)
-		});
-	}
+let connection = resolve_schema_coordinate("Repository.forks").type.named_type;
+let page_info = follow_fields(connection, ["pageInfo"]);
+#{
+	forks: hits.map(|hit| [hit.coordinate, hit.signature]),
+	pageInfo: page_info.steps,
+	paging: describe_type(page_info.to, #{limit: 10}).fields
 }
-evidence
 ```
 
-`Repository.forks` and `RepositoryOwner.repositories` both return `RepositoryConnection!`. Only `Repository.forks` lists forks of one repository. Use `first` for the page size. When `hasNextPage` is true, pass `endCursor` as `after`.
+`Repository.forks` and `RepositoryOwner.repositories` both return `RepositoryConnection!`. Only `Repository.forks` lists forks of one repository. Use `first` for the page size and pass `endCursor` as `after` when `hasNextPage` is true. Use `find_paths` when you do not already know the path.
 
 ## Anti-patterns
 
 | Avoid | Instead |
 | --- | --- |
 | Calling `search` before every script | Use `search` only for schema counts or the Rhai reference. Use `search_schema` inside `execute` to find fields. |
-| Calling `execute` for each candidate | Loop over hits and inspect `hit.definition` directly. |
+| Calling `execute` for each candidate | Loop over hits and inspect `hit.definition` directly or compose with `describe_type`, `follow_fields`, or `find_references`. |
+| Repeated `get_fields(get_type(...))` calls | Use `describe_type("Type")` for a summary, `get_fields_by_pattern` for partial names, or `follow_fields`/`find_paths` for paths. |
+| Assuming `get_references` includes definitions | `get_references` returns coordinate strings; use `find_references` for direct reference entries with `.definition`. |
 | Returning raw definitions | Select JSON values such as `hit.coordinate` and `hit.signature`. Raw GraphQL nodes cannot be serialized. |
 | Dumping the whole schema | Filter and summarize in Rhai. The result and logs share a 32 KiB limit. |
 | Trusting the first hit | Check the owning type, arguments, and return type against the question. |
@@ -92,7 +88,7 @@ For schema questions, try different terms or follow references if a search misse
 
 ## Build and validate an operation
 
-Find a path to the owning type, for example `shortest_path(get_root_types().query, "Repository")`. Paths omit arguments. Check each field's signature before writing the operation.
+Find a path to the owning type with `find_paths(get_root_types().query, "Repository", #{limit: 3})` or `shortest_path(get_root_types().query, "Repository")`. `shortest_path` returns names and type conditions without arguments; `follow_fields` and `find_paths` return field signatures and `required_arguments`. Check each field's signature before writing the operation.
 
 Use `validate(source)` to check a document without supplying variable values. This script checks a GitHub query for the next page of forks:
 

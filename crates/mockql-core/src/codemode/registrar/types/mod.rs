@@ -16,12 +16,12 @@
 
 mod executable;
 mod projections;
-mod schema;
+pub(super) mod schema;
 mod shared;
 
 pub(super) use executable::Selected;
-pub(in crate::codemode) use projections::compact_search_result;
-pub(super) use projections::{RootFields, SearchResult};
+pub(in crate::codemode) use projections::compact_projection;
+pub(super) use projections::{FieldPath, PathStep, REFERENCE_KINDS, Reference, RootFields, SearchResult, TypeSummary};
 use rhai::{Dynamic, Module};
 pub(super) use schema::{native_definition, type_kind};
 

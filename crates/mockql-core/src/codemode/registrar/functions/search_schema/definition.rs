@@ -31,6 +31,7 @@ pub(super) fn search_schema(
   options: Map,
 ) -> ScriptResult<Array> {
   let request = SearchRequest::parse(query, options)?;
+  request.validate_owner(schema)?;
   // Both overloads share one build attempt per schema, including a failed build.
   let index = index
     .get_or_init(|| SearchIndex::build(Rc::clone(schema)))
@@ -41,7 +42,7 @@ pub(super) fn search_schema(
     .into_iter()
     .map(|candidate| {
       let definition = resolve_schema_coordinate::lookup(schema, &candidate.coordinate)?;
-      let result = SearchResult::try_new(candidate.coordinate, candidate.kind, definition)?;
+      let result = SearchResult::try_new("search_schema", candidate.coordinate, candidate.kind, definition)?;
       Ok(Dynamic::from(result))
     })
     .collect()

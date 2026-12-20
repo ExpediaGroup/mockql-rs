@@ -30,6 +30,7 @@ pub(super) struct Candidate {
 
 pub(super) struct Entry<'a> {
   pub candidate: Candidate,
+  pub owner: Option<&'a str>,
   pub name: &'a str,
   pub description: Option<&'a Node<str>>,
   pub related_names: Vec<&'a str>,
@@ -43,6 +44,7 @@ impl<'a> Entry<'a> {
     );
     Self {
       candidate: Candidate { coordinate, kind },
+      owner: None,
       name,
       description,
       related_names: Vec::new(),
@@ -73,6 +75,7 @@ pub(super) fn collect(schema: &Schema) -> Vec<Entry<'_>> {
         .related_names
         .extend(field.arguments.iter().map(|a| a.name.as_str()));
       let mut entry = Entry::new("field", format!("{name}.{key}"), key, field.description.as_ref());
+      entry.owner = Some(name.as_str());
       entry.related_names.push(field.ty.inner_named_type());
       entry.add_arguments(&field.arguments, "argument", &mut entries);
       entries.push(entry);

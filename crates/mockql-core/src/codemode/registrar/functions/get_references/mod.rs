@@ -14,23 +14,26 @@
 
 mod definition;
 
+pub(super) use definition::ReferenceIndex;
+
+use super::ScriptResult;
 use apollo_compiler::Schema;
 use apollo_compiler::validation::Valid;
-use rhai::{FuncRegistration, Module};
-use std::cell::OnceCell;
+use rhai::{FuncRegistration, Map, Module};
 use std::rc::Rc;
 
-pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
+pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, index: Rc<ReferenceIndex>) {
   let schema = Rc::clone(schema);
-  let index = OnceCell::new();
   FuncRegistration::new("get_references")
     .in_global_namespace()
     .with_params_info(["name: String", "Map"])
     .with_comments([
-      "/// Find direct, non-introspection coordinates referencing a named type. Results are grouped by .fields,",
-      "/// .arguments (e.g. Owner.field(arg:)), .input_fields and .directive_arguments (including local directives).",
+      "/// Find direct, non-introspection references to a named type. Returns arrays of coordinate strings grouped by",
+      "/// .fields, .arguments (e.g. Owner.field(arg:)), .input_fields and .directive_arguments (including local directives).",
+      "/// Resolve each string with resolve_schema_coordinate, or use find_references for sorted reference items with native definitions.",
     ])
-    .set_into_module(module, move |name: &str| {
-      definition::get_references(index.get_or_init(|| definition::index(&schema)), name)
+    .set_into_module(module, move |name: &str| -> ScriptResult<Map> {
+      let references = index.lookup(&schema, "get_references", name)?;
+      Ok(references.to_map())
     });
 }

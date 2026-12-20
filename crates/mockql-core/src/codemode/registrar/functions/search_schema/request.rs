@@ -15,13 +15,18 @@
 //! Validate Rhai arguments before the first search builds the index.
 
 use super::super::ScriptResult;
+use super::super::get_type::lookup_type;
+use crate::codemode::registrar::types::type_kind;
 use crate::codemode::registrar::{DEFAULT_SEARCH_LIMIT, MAX_PHRASE_BYTES, MAX_SEARCH_LIMIT, SEARCH_KINDS};
+use apollo_compiler::Schema;
+use apollo_compiler::schema::ExtendedType;
 use rhai::{Dynamic, Map};
 
 #[derive(Debug)]
 pub(super) struct SearchRequest {
   pub query: String,
   pub kinds: Vec<&'static str>,
+  pub owner: Option<String>,
   pub limit: usize,
 }
 
@@ -33,24 +38,51 @@ impl SearchRequest {
     if query.len() > MAX_PHRASE_BYTES || query.trim().is_empty() {
       return Err(format!("search_schema: query must be nonblank and at most {MAX_PHRASE_BYTES} UTF-8 bytes").into());
     }
-    let limit = match options.remove("limit") {
-      Some(value) => value
-        .as_int()
-        .ok()
-        .and_then(|n| usize::try_from(n).ok())
-        .filter(|n| (1..=MAX_SEARCH_LIMIT).contains(n))
-        .ok_or_else(|| format!("search_schema: limit must be an integer from 1 to {MAX_SEARCH_LIMIT}"))?,
-      None => DEFAULT_SEARCH_LIMIT,
+    let limit =
+      super::super::options::take_limit(&mut options, "search_schema", DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT)?;
+    let owner = match options.remove("on") {
+      Some(value) => Some(
+        value
+          .as_immutable_string_ref()
+          .map_err(|_| "search_schema: option `on` must be a type name string")?
+          .to_string(),
+      ),
+      None => None,
     };
-    let kinds = parse_kinds(options.remove("kinds"))?;
+    let mut kinds = parse_kinds(options.remove("kinds"))?;
     if let Some(key) = options.keys().next() {
-      return Err(format!("search_schema: unknown option `{key}`; use kinds or limit").into());
+      return Err(format!("search_schema: unknown option `{key}`; use kinds, limit or on").into());
+    }
+    if owner.is_some() {
+      if kinds.is_empty() {
+        kinds.push("field");
+      } else if kinds != ["field"] {
+        return Err("search_schema: `on` searches output fields only; omit kinds or use kinds: [\"field\"]".into());
+      }
     }
     Ok(Self {
       query: query.trim().to_owned(),
       kinds,
+      owner,
       limit,
     })
+  }
+
+  pub(super) fn validate_owner(&self, schema: &Schema) -> ScriptResult<()> {
+    let Some(owner) = self.owner.as_deref() else {
+      return Ok(());
+    };
+    let ty = lookup_type(schema, "search_schema", owner)?;
+    match ty {
+      ExtendedType::Object(_) | ExtendedType::Interface(_) => Ok(()),
+      _ => Err(
+        format!(
+          "search_schema: `on` must name an object or interface; `{owner}` has kind {}",
+          type_kind(ty)
+        )
+        .into(),
+      ),
+    }
   }
 }
 

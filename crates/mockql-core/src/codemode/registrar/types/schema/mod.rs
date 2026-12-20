@@ -77,7 +77,7 @@ pub(super) fn directive_signature(directive: &DirectiveDefinition) -> String {
   format!("directive @{}{args}{repeatable} on {locations}", directive.name)
 }
 
-pub(super) fn field_signature(field: &FieldDefinition) -> String {
+pub(in crate::codemode::registrar) fn field_signature(field: &FieldDefinition) -> String {
   format!("{}{}: {}", field.name, arguments_signature(&field.arguments), field.ty)
 }
 
@@ -96,7 +96,7 @@ fn arguments_signature(arguments: &[Node<InputValueDefinition>]) -> String {
   text
 }
 
-pub(super) fn input_signature(input: &InputValueDefinition) -> String {
+pub(in crate::codemode::registrar) fn input_signature(input: &InputValueDefinition) -> String {
   let mut text = format!("{}: {}", input.name, input.ty);
   if let Some(value) = &input.default_value {
     text.push_str(" = ");
