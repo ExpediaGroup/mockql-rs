@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::super::optional;
+use super::super::{getters, optional};
 type Field = super::Selected<apollo_compiler::executable::Field>;
 use rhai::{Dynamic, FuncRegistration, INT, Module};
 
@@ -44,11 +44,11 @@ pub(super) fn register(module: &mut Module) {
   FuncRegistration::new_getter("argument_count")
     .with_params_info(["field: Field", "int"])
     .set_into_module(module, |field: &mut Field| field.node.arguments.len() as INT);
-  FuncRegistration::new_getter("arguments")
-    .with_params_info(["field: Field", "[Argument]"])
-    .set_into_module(module, |field: &mut Field| {
+  for getter in getters("arguments", "args", ["field: Field", "[Argument]"]) {
+    getter.set_into_module(module, |field: &mut Field| {
       Dynamic::from_iter(field.node.arguments.iter().cloned())
     });
+  }
   FuncRegistration::new_getter("directives")
     .with_params_info(["field: Field", "[Directive]"])
     .set_into_module(module, |field: &mut Field| {

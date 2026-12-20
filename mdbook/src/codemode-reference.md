@@ -61,7 +61,7 @@ get_root_fields_by_pattern("film").map(|f| #{
 
 ## Schema slices
 
-Start with `slice_schema` when you need related fields and the paths that connect them to an operation root. It returns a string of GraphQL schema definition language (SDL), not a query or data.
+Schema slicing is optional. If you already know the operation, you can validate it directly. Use `slice_schema` when you need related fields and their paths from an operation root together. It returns a string of GraphQL schema definition language (SDL), not a query or data.
 
 ```rhai
 slice_schema("film characters and their homeworlds")
@@ -127,6 +127,8 @@ Aliases: `type` maps to `object`, and `enumValue` maps to `enum_value`.
 ## Return types
 
 `type.text` preserves list and non-null markers. `type.named_type` strips them. For `FilmCharactersConnection.characters`, the two values are `[Person]` and `Person`.
+
+Rhai also accepts `type.signature` for `type.text` and `.args` for `.arguments`. The getters `named_type`, `is_list`, `is_non_null`, `type_kind`, `is_required`, `has_default_value`, `default_value` and `deprecation_reason` also accept camelCase, for example `field.type.namedType`. These aliases apply only to native getters. Map keys, JSON output and the `search` reference keep their original names.
 
 ```rhai
 let field = get_field(get_type("FilmCharactersConnection"), "characters");

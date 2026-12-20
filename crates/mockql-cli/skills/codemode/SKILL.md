@@ -5,27 +5,32 @@ description: Use the MockQL Code Mode MCP server for semantic search across Grap
 
 # Explore a GraphQL schema with MockQL Code Mode
 
-**Aim for one `execute` call per question.** Pass values between functions in the same Rhai script. Make another call when the next step depends on your interpretation of the results.
+If you already have the operation, skip discovery. Use `validate(source)` for the document or `validate_request(request)` to check variable values too. If the user requests live data and execution is enabled, call `execute_operation(request)` directly. It validates before sending. Run mutations only on explicit request.
 
-Send the script as `code`. Its last expression is the result. If your client only needs JSON text, set `text_only: true` to skip the duplicate `structuredContent`. Each call starts with fresh variables.
+Pass a Rhai script as `code` to `execute`. Combine related lookups in one script. Each call starts with fresh variables. Return JSON values in the last expression, not raw GraphQL nodes. The result and logs share a 32 KiB limit. Set `text_only: true` if you only need JSON text.
 
-## Choose a starting point
+## Choose a lookup
 
-- For a question in everyday language, start with `slice_schema("repository forks owner login")` inside `execute`. It returns an SDL excerpt with paths from the query root. For multiple topics, pass up to four phrases: `slice_schema(["repository forks", "owner login"])`. Options: `#{operation: "query", max_bytes: 10000}`. A slice may omit fields or leave types empty. Check gaps with the helpers below and validate against the full schema.
-- For an exact type summary, use `describe_type("Repository", #{limit: 10})`; use `get_type("Repository")` for the native definition or SDL, and `resolve_schema_coordinate("Repository.forks")` for one field.
-- To find fields when you know only part of a name, use `get_fields_by_pattern("Repository", ["fork", "name"]).map(|f| f.signature)`. `get_fields` accepts either a type name or a type from `get_type`.
-- For the possible concrete types of an interface or union, use `get_implementations(get_type("Node")).map(|t| t.name)` (alias: `get_possible_types`).
-- If you know part of a root field name, use `get_root_fields_by_pattern("repo")`. Root type names vary by schema, so use `get_root_types()` instead of assuming `Query` or `Mutation`.
-- For direct references, use `find_references("Repository", #{kinds: ["field"], limit: 5}).items`; `get_references("Repository")` returns grouped coordinate strings.
-- For ranked matches with coordinates and definitions, use `search_schema`.
+Choose by the result you need. These are alternatives, not steps. Use the MCP `search` tool only for schema counts, execution mode or the Rhai reference.
 
-## Semantic search for types and fields
+- If you know the exact field, use `resolve_schema_coordinate("Repository.forks").signature`. If you're guessing the name, use a pattern or ranked search instead.
+- For a type summary, use `describe_type("Repository", #{limit: 10})`. The limit is 1 to 50. Its `.fields` array already contains signature strings. For large definitions, page through `get_type("Repository").sdl.sub_string(0, 4000)`.
+- For concrete types of an interface or union, use `describe_type("Node").possible_types`. If the summary is truncated, use `get_implementations(get_type("Node")).extract(0, 50).map(|t| t.name)` and advance the offset.
+- For partial names, use `get_types_by_pattern("repo").extract(0, 5).map(|t| t.name)`, `get_fields_by_pattern("Repository", "fork").map(|f| f.signature)` or `get_root_fields_by_pattern("repo").query.map(|f| f.signature)`.
+- For a known path, use `follow_fields("Repository", ["forks", "pageInfo"])`. To find routes to a type or field, use `find_paths(get_root_types().query, "Repository.forks", #{limit: 3})`. Both include required arguments. Use `get_root_types()` because root names vary by schema.
+- For direct uses of a type, use `find_references("Repository", #{limit: 5}).items`. Each item exposes `.definition` in Rhai. `get_references` returns grouped coordinate strings instead.
+- For ranked candidates, use `search_schema("repository forks owner", #{kinds: ["field"], limit: 5})`.
+- For related fields and root paths together in SDL, use `slice_schema("repository forks owner login")`.
+
+For a slice spanning multiple topics, pass up to four phrases in one array: `slice_schema(["repository forks", "owner login"])`. The default is 10,000 UTF-8 bytes from the query root. Set `max_bytes` up to 16,000 or select another root with `operation`. A slice may omit fields or be empty. Validate against the full schema.
+
+## Rank candidates
 
 `search_schema` accepts one nonblank string of up to 500 UTF-8 bytes. For multiword queries, use `kinds: ["field"]` or `kinds: ["object", "interface"]` to follow return types for related results.
 
-As you write the script, infer the GraphQL types, fields, and relationships needed to answer the question, even when it already uses domain terminology. Append the most relevant identifiers to the question in the same string, e.g. `"Who copied this repository? Repository forks owner login"`. Avoid redundant terms and extra calls for synonyms. Verify guesses against the returned definitions.
+Include likely identifiers in the same string as the question. `search_schema` returns an array. For field matches, `hit.coordinate` includes the owner and field name. Check `hit.signature` for the arguments and return type.
 
-Use `kinds` to filter before MockQL applies `limit`. Omit it if you don't know which kinds to search. When you know the owner type, add `on: "Repository"` to search only that exact object or interface's fields before lexical ranking and `limit`; omit `kinds` or pass `["field"]`.
+Use `kinds` to filter before MockQL applies `limit`. Omit it to search all kinds. For ranked fields on a known object or interface, use `search_schema("fork", #{on: "Repository", limit: 5})`. With `on`, omit `kinds` or pass `["field"]`.
 
 | Target | Kinds |
 | --- | --- |
@@ -53,43 +58,23 @@ Choose `CreateIssueInput` because `Mutation.createIssue(input:)` accepts it. Its
 
 ## Follow return types in the same script
 
-For "How can I page through a repository's forks?", inspect the field hits and follow the return type to `pageInfo`:
+Unlike summary strings, field definitions expose `.signature`, `.arguments` and `.type.named_type`. If you know `Repository.forks`, follow its return type to `pageInfo` without searching again:
 
 ```rhai
-let hits = search_schema(
-	"How can I page through a repository's forks? Repository forks pageInfo",
-	#{kinds: ["field"], limit: 5}
-);
-let connection = resolve_schema_coordinate("Repository.forks").type.named_type;
-let page_info = follow_fields(connection, ["pageInfo"]);
+let forks = resolve_schema_coordinate("Repository.forks");
+let page_info = follow_fields(forks.type.named_type, ["pageInfo"]);
 #{
-	forks: hits.map(|hit| [hit.coordinate, hit.signature]),
+	forks: forks.signature,
 	pageInfo: page_info.steps,
 	paging: describe_type(page_info.to, #{limit: 10}).fields
 }
 ```
 
-`Repository.forks` and `RepositoryOwner.repositories` both return `RepositoryConnection!`. Only `Repository.forks` lists forks of one repository. Use `first` for the page size and pass `endCursor` as `after` when `hasNextPage` is true. Use `find_paths` when you do not already know the path.
+Use `first` for the page size and pass `endCursor` as `after` when `hasNextPage` is true.
 
-## Anti-patterns
-
-| Avoid | Instead |
-| --- | --- |
-| Calling `search` before every script | Use `search` only for schema counts or the Rhai reference. Use `search_schema` inside `execute` to find fields. |
-| Calling `execute` for each candidate | Loop over hits and inspect `hit.definition` directly or compose with `describe_type`, `follow_fields`, or `find_references`. |
-| Repeated `get_fields(get_type(...))` calls | Use `describe_type("Type")` for a summary, `get_fields_by_pattern` for partial names, or `follow_fields`/`find_paths` for paths. |
-| Assuming `get_references` includes definitions | `get_references` returns coordinate strings; use `find_references` for direct reference entries with `.definition`. |
-| Returning raw definitions | Select JSON values such as `hit.coordinate` and `hit.signature`. Raw GraphQL nodes cannot be serialized. |
-| Dumping the whole schema | Filter and summarize in Rhai. The result and logs share a 32 KiB limit. |
-| Trusting the first hit | Check the owning type, arguments, and return type against the question. |
-
-## Verify the answer
-
-For schema questions, try different terms or follow references if a search misses. Once you have enough evidence, cite the relevant coordinates and stop. Report what you could not verify.
+For schema questions, stop when you can cite the relevant coordinates. Report what you could not verify.
 
 ## Build and validate an operation
-
-Find a path to the owning type with `find_paths(get_root_types().query, "Repository", #{limit: 3})` or `shortest_path(get_root_types().query, "Repository")`. `shortest_path` returns names and type conditions without arguments; `follow_fields` and `find_paths` return field signatures and `required_arguments`. Check each field's signature before writing the operation.
 
 Use `validate(source)` to check a document without supplying variable values. This script checks a GitHub query for the next page of forks:
 
@@ -112,10 +97,8 @@ let request = #{query: source, variables: #{owner: "facebook", name: "react"}};
 validate_request(request)
 ```
 
-Omit `variables` if no values are needed. For multiple operations, set `operationName` on the map. Fix errors and rerun until the result is `[]`, or explain what remains unresolved. Validation alone does not verify live data or permissions.
+Omit `variables` if no values are needed. For multiple operations, set `operationName` on the map. If validation fails, inspect the affected type with `describe_type` or check a known field with `resolve_schema_coordinate`. Correct the operation and validate again. An empty error list does not verify live data or permissions.
 
 ## Run a live operation
 
-When the user requests live data, use `execute_operation(request)` with the same map shape. It validates the request before sending it, so a separate validation call is optional. Check `response.errors` alongside `response.data`. `search` reports whether live operations are enabled.
-
-Only run mutations the user explicitly requested. A timed-out mutation may have succeeded. Verify its outcome before retrying.
+Pass the same request map to `execute_operation(request)`. Check `response.errors` alongside `response.data`. A timed-out mutation may have succeeded. Verify its outcome before retrying.

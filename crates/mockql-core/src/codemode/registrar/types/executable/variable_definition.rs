@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use super::super::getters;
 use apollo_compiler::Node;
 use apollo_compiler::ast::VariableDefinition;
 use rhai::{Dynamic, FuncRegistration, Module};
@@ -27,14 +28,18 @@ pub(super) fn register(module: &mut Module) {
   FuncRegistration::new_getter("variable_type")
     .with_params_info(["var: VariableDefinition", "Type"])
     .set_into_module(module, |var: &mut Node<VariableDefinition>| var.ty.as_ref().clone());
-  FuncRegistration::new_getter("has_default_value")
-    .with_params_info(["var: VariableDefinition", "bool"])
-    .set_into_module(module, |var: &mut Node<VariableDefinition>| var.default_value.is_some());
-  FuncRegistration::new_getter("default_value")
-    .with_params_info(["var: VariableDefinition", "Value?"])
-    .set_into_module(module, |var: &mut Node<VariableDefinition>| {
+  for getter in getters(
+    "has_default_value",
+    "hasDefaultValue",
+    ["var: VariableDefinition", "bool"],
+  ) {
+    getter.set_into_module(module, |var: &mut Node<VariableDefinition>| var.default_value.is_some());
+  }
+  for getter in getters("default_value", "defaultValue", ["var: VariableDefinition", "Value?"]) {
+    getter.set_into_module(module, |var: &mut Node<VariableDefinition>| {
       var.default_value.clone().map_or(Dynamic::UNIT, Dynamic::from)
     });
+  }
   FuncRegistration::new_getter("directives")
     .with_params_info(["var: VariableDefinition", "[Directive]"])
     .set_into_module(module, |var: &mut Node<VariableDefinition>| {

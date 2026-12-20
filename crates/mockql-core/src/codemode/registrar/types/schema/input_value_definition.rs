@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::super::optional;
+use super::super::{getters, optional};
 use super::{deprecation, input_signature};
 use apollo_compiler::Node;
 use apollo_compiler::ast::InputValueDefinition;
@@ -31,19 +31,27 @@ pub(super) fn register(module: &mut Module) {
     .set_into_module(module, |input: &mut Node<InputValueDefinition>| {
       input.ty.as_ref().clone()
     });
-  FuncRegistration::new_getter("is_required")
-    .with_params_info(["input: InputValueDefinition", "bool"])
-    .set_into_module(module, |input: &mut Node<InputValueDefinition>| input.is_required());
-  FuncRegistration::new_getter("has_default_value")
-    .with_params_info(["input: InputValueDefinition", "bool"])
-    .set_into_module(module, |input: &mut Node<InputValueDefinition>| {
+  for getter in getters("is_required", "isRequired", ["input: InputValueDefinition", "bool"]) {
+    getter.set_into_module(module, |input: &mut Node<InputValueDefinition>| input.is_required());
+  }
+  for getter in getters(
+    "has_default_value",
+    "hasDefaultValue",
+    ["input: InputValueDefinition", "bool"],
+  ) {
+    getter.set_into_module(module, |input: &mut Node<InputValueDefinition>| {
       input.default_value.is_some()
     });
-  FuncRegistration::new_getter("default_value")
-    .with_params_info(["input: InputValueDefinition", "Value?"])
-    .set_into_module(module, |input: &mut Node<InputValueDefinition>| {
+  }
+  for getter in getters(
+    "default_value",
+    "defaultValue",
+    ["input: InputValueDefinition", "Value?"],
+  ) {
+    getter.set_into_module(module, |input: &mut Node<InputValueDefinition>| {
       input.default_value.clone().map_or(Dynamic::UNIT, Dynamic::from)
     });
+  }
   FuncRegistration::new_getter("description")
     .with_params_info(["input: InputValueDefinition", "String?"])
     .set_into_module(module, |input: &mut Node<InputValueDefinition>| {
@@ -54,9 +62,13 @@ pub(super) fn register(module: &mut Module) {
     .set_into_module(module, |input: &mut Node<InputValueDefinition>| {
       Dynamic::from_iter(input.directives.iter().cloned())
     });
-  FuncRegistration::new_getter("deprecation_reason")
-    .with_params_info(["input: InputValueDefinition", "String?"])
-    .set_into_module(module, |input: &mut Node<InputValueDefinition>| {
+  for getter in getters(
+    "deprecation_reason",
+    "deprecationReason",
+    ["input: InputValueDefinition", "String?"],
+  ) {
+    getter.set_into_module(module, |input: &mut Node<InputValueDefinition>| {
       deprecation(&input.directives)
     });
+  }
 }

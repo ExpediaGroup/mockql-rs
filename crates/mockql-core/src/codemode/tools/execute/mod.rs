@@ -181,10 +181,14 @@ fn property_hint(message: &str) -> Option<String> {
     };
   }
   match (type_name, property) {
+    ("array", "hits") => Some("Arrays have no .hits. If this came from search_schema: search_schema returns an array, so map it directly, e.g. hits.map(|h| h.coordinate).".into()),
+    ("string", "signature") => Some("Strings have no .signature. If this came from describe_type(...).fields, each item is already a string; for field objects use get_fields(\"User\").map(|f| f.signature).".into()),
+    ("SearchResult", "owner") => Some("Use hit.coordinate for the qualified name, e.g. User.email for a field.".into()),
+    ("Type", _) => Some("Use t.named_type for the name, t.text for the full type, or t.is_list, t.is_non_null and t.type_kind for its shape.".into()),
     ("FieldDefinition", "definition") => {
       Some("FieldDefinition has no .definition; use f.signature, f.name or f.type.text".into())
     }
-    (_, "definition") if type_name.ends_with("Definition") || type_name == "Type" => Some(format!(
+    (_, "definition") if type_name.ends_with("Definition") => Some(format!(
       "{type_name} has no .definition; use its own getters, e.g. .name, .signature or .text"
     )),
     _ => None,

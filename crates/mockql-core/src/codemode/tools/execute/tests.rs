@@ -56,6 +56,112 @@ fn get_types_excludes_only_introspection_and_preserves_wildcard_search() {
 }
 
 #[test]
+fn getter_aliases_preserve_types_and_optional_values() {
+  let schema = to_schema_with_mock_directive(
+    r#"enum Status { OLD @deprecated(reason: "legacy") CURRENT }
+    type Query { items(id: ID!, first: Int = 5, old: Int @deprecated(reason: "unused")): [Status!]! @deprecated(reason: "moved") }"#,
+  )
+  .unwrap();
+  let mut engine = ScriptRuntime::new(schema);
+  let result = engine.execute(
+    r#"let f = resolve_schema_coordinate("Query.items");
+    let t = f.type;
+    [t.namedType, t.signature, t.typeKind, t.isList, t.isNonNull, f.deprecationReason,
+     f.args.map(|a| [a.name, a.isRequired, a.hasDefaultValue, a.defaultValue?.text, a.type.signature, a.deprecationReason]),
+     get_values(get_type(t.namedType)).map(|v| v.deprecationReason)]"#,
+  );
+  assert_eq!(
+    result.result.unwrap(),
+    json!([
+      "Status",
+      "[Status!]!",
+      "non_null_list",
+      true,
+      true,
+      "moved",
+      [
+        ["id", true, false, null, "ID!", null],
+        ["first", false, true, "5", "Int", null],
+        ["old", false, false, null, "Int", "unused"]
+      ],
+      ["legacy", null]
+    ])
+  );
+  assert!(
+    engine
+      .execute(r#"get_fields("Query")[0].args"#)
+      .result
+      .unwrap_err()
+      .contains("InputValueDefinition")
+  );
+}
+
+#[test]
+fn aliases_work_on_typed_operations_and_directives() {
+  let schema =
+    to_schema_with_mock_directive("directive @tag(n: Int) on FIELD type Query { item(n: Int): Int }").unwrap();
+  let result = ScriptRuntime::new(schema).execute(
+    r#"
+    let doc = parse(`query Q($n: Int = null) { item(n: $n) @tag(n: 3) }`);
+    let v = doc.operations[0].variables[0];
+    let out = [v.hasDefaultValue, v.defaultValue.text, resolve_schema_coordinate("@tag").args[0].signature];
+    visit(doc, #{field: |f| { out.push(f.args[0].value.text); }, directive: |d| { out.push(d.args[0].value.text); }});
+    out
+  "#,
+  );
+  assert_eq!(result.result.unwrap(), json!([true, "null", "n: Int", "$n", "3"]));
+}
+
+#[test]
+fn compatibility_getters_are_not_advertised_in_the_reference() {
+  let reference = crate::codemode::reference();
+  for (receiver, canonical, alias, return_type) in [
+    ("Type", "text", "signature", "String"),
+    ("Type", "named_type", "namedType", "String"),
+    ("Type", "is_list", "isList", "bool"),
+    ("Type", "is_non_null", "isNonNull", "bool"),
+    (
+      "Type",
+      "type_kind",
+      "typeKind",
+      "named|non_null_named|list|non_null_list",
+    ),
+    ("FieldDefinition", "arguments", "args", "[InputValueDefinition]"),
+    ("FieldDefinition", "deprecation_reason", "deprecationReason", "String?"),
+    ("InputValueDefinition", "is_required", "isRequired", "bool"),
+    ("InputValueDefinition", "has_default_value", "hasDefaultValue", "bool"),
+    ("InputValueDefinition", "default_value", "defaultValue", "Value?"),
+    (
+      "InputValueDefinition",
+      "deprecation_reason",
+      "deprecationReason",
+      "String?",
+    ),
+    (
+      "EnumValueDefinition",
+      "deprecation_reason",
+      "deprecationReason",
+      "String?",
+    ),
+    ("DirectiveDefinition", "arguments", "args", "[InputValueDefinition]"),
+    ("VariableDefinition", "has_default_value", "hasDefaultValue", "bool"),
+    ("VariableDefinition", "default_value", "defaultValue", "Value?"),
+    ("Field", "arguments", "args", "[Argument]"),
+    ("Directive", "arguments", "args", "[Argument]"),
+  ] {
+    let line = reference
+      .lines()
+      .find(|line| line.starts_with(&format!("  {receiver} {{")))
+      .unwrap_or_else(|| panic!("{receiver}"));
+    assert!(
+      line.contains(&format!(" {canonical}: {return_type},")),
+      "{receiver}.{canonical}: {line}"
+    );
+    assert!(!line.contains(&format!(" {alias}:")), "{receiver}.{alias}: {line}");
+  }
+}
+
+#[test]
 fn missing_defaults_are_null_but_explicit_null_is_a_graphql_value() {
   let schema = to_schema_with_mock_directive("type Query { test(a: Int, b: Int = null): Int }").unwrap();
   let output = ScriptRuntime::new(schema).execute(
@@ -1032,6 +1138,23 @@ fn recovery_runtime() -> ScriptRuntime {
   )
   .unwrap();
   ScriptRuntime::new(schema)
+}
+
+#[test]
+fn incorrect_result_shapes_still_fail_with_a_recovery_hint() {
+  let mut engine = recovery_runtime();
+  for (code, hint) in [
+    (r#"search_schema("user").hits"#, "search_schema returns an array"),
+    (r#"describe_type("User").fields[0].signature"#, "already a string"),
+    (r#"search_schema("user")[0].owner"#, "hit.coordinate"),
+    (
+      r#"resolve_schema_coordinate("User.name").type.named_typecaret"#,
+      "t.named_type",
+    ),
+  ] {
+    let error = engine.execute(code).result.unwrap_err();
+    assert!(error.contains("Unknown property") && error.contains(hint), "{error}");
+  }
 }
 
 #[test]
