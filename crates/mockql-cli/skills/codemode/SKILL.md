@@ -11,12 +11,13 @@ Send the script as `code`. Its last expression is the result. If your client onl
 
 ## Choose a starting point
 
+- For a question in everyday language, start with `slice_schema("repository forks owner login")` inside `execute`. It returns an SDL excerpt with paths from the query root. For multiple topics, pass up to four phrases: `slice_schema(["repository forks", "owner login"])`. Options: `#{operation: "query", max_bytes: 10000}`. A slice may omit fields or leave types empty. Check gaps with the helpers below and validate against the full schema.
 - For an exact type summary, use `describe_type("Repository", #{limit: 10})`; use `get_type("Repository")` for the native definition or SDL, and `resolve_schema_coordinate("Repository.forks")` for one field.
 - To find fields when you know only part of a name, use `get_fields_by_pattern("Repository", ["fork", "name"]).map(|f| f.signature)`. `get_fields` accepts either a type name or a type from `get_type`.
 - For the possible concrete types of an interface or union, use `get_implementations(get_type("Node")).map(|t| t.name)` (alias: `get_possible_types`).
 - If you know part of a root field name, use `get_root_fields_by_pattern("repo")`. Root type names vary by schema, so use `get_root_types()` instead of assuming `Query` or `Mutation`.
 - For direct references, use `find_references("Repository", #{kinds: ["field"], limit: 5}).items`; `get_references("Repository")` returns grouped coordinate strings.
-- For a question in everyday language, use `search_schema` inside `execute`.
+- For ranked matches with coordinates and definitions, use `search_schema`.
 
 ## Semantic search for types and fields
 

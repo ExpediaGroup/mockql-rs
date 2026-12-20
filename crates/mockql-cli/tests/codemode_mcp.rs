@@ -184,7 +184,20 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
     );
     // A client with only tools/list can run the example without calling search first.
     let description = tool.description.as_deref().unwrap();
+    assert!(description.contains("slice_schema("));
     assert!(description.contains("likely schema terms in one string"));
+    let ranked = description
+      .lines()
+      .find(|line| line.starts_with("search_schema("))
+      .unwrap();
+    let ranked = client
+      .call_tool(execute(&ranked.replace("film characters", "my trips")))
+      .await
+      .unwrap();
+    assert_eq!(
+      ranked.structured_content.unwrap()["result"][0],
+      json!(["Query.myTrips", "myTrips(first: Int = 3): [Trip!]!"])
+    );
     let example = description
       .lines()
       .find(|line| line.starts_with("get_root_fields_by_pattern"))
@@ -278,6 +291,7 @@ async fn discovery_helpers_compose_over_stdio() {
       assert!(text.contains(signature), "search reference is missing {signature}");
     }
     assert!(text.contains("on: \"OwnerType\""), "missing on option");
+    assert!(text.contains("slice_schema("));
 
     let run = async |code: &str| {
       let request =
@@ -292,6 +306,7 @@ async fn discovery_helpers_compose_over_stdio() {
       let hit = search_schema("trips", #{on: "Query", limit: 1})[0];
       let refs = find_references("Trip", #{kinds: ["field"]});
       #{
+        excerpt: slice_schema(["my trips", "trip id"], #{max_bytes: 256}),
         field: [field.signature, field.type.named_type],
         trip: [trip.name, trip.kind, trip.fields],
         hit: [hit.coordinate, hit.signature],
@@ -303,6 +318,10 @@ async fn discovery_helpers_compose_over_stdio() {
       }
     "#;
     let result = run(code).await;
+    let excerpt = result["excerpt"].as_str().unwrap();
+    assert!(excerpt.len() <= 256);
+    assert!(excerpt.contains("myTrips(first: Int = 3): [Trip!]!"));
+    assert!(excerpt.contains("id: ID!"));
     assert_eq!(result["field"], json!(["myTrips(first: Int = 3): [Trip!]!", "Trip"]));
     assert_eq!(result["trip"], json!(["Trip", "object", ["id: ID!"]]));
     assert_eq!(result["hit"][0], json!("Query.myTrips"));

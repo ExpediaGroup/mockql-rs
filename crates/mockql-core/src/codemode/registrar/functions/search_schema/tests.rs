@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{definition::search_schema, index::SearchIndex};
+use super::{SharedIndex, definition::search_schema, index::SearchIndex, ranked_fields};
 use crate::codemode::ScriptRuntime;
 use crate::to_schema_with_mock_directive;
 use rhai::{Dynamic, Map};
@@ -113,4 +113,21 @@ fn invalid_owner_requests_do_not_build_the_lazy_index() {
     assert!(search_schema(&schema, &index, Dynamic::from("id"), options).is_err());
     assert!(index.get().is_none());
   }
+}
+
+#[test]
+fn ranked_fields_interleave_intents_and_keep_first_occurrence() {
+  let schema = Rc::new(
+    to_schema_with_mock_directive(
+      "type Query { project: Project } type Project { owner: String ownerName: String license: String }",
+    )
+    .unwrap(),
+  );
+  let index = SharedIndex::default();
+  let intents = ["owner", "license", "owner"].map(String::from);
+  let impls = super::super::ImplementerIndex::new();
+  let owners = super::super::shortest_path::predecessors(&schema, &impls, "Query", None);
+  let fields = ranked_fields(&schema, &index, intents.into(), &owners).unwrap();
+  assert_eq!(fields, ["Project.owner", "Project.license", "Project.ownerName"]);
+  assert!(index.get().is_some_and(Result::is_ok));
 }

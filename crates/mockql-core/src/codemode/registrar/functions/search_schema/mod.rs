@@ -14,6 +14,7 @@
 
 //! Register both `search_schema` overloads against the same schema and lazy index.
 //! `definition` connects Rhai request validation, coordinate collection, and ranked search.
+//! `ranked_fields` reuses that index and ranking for other schema functions.
 
 mod coordinates;
 mod definition;
@@ -29,9 +30,13 @@ use rhai::{Dynamic, FuncRegistration, Map, Module};
 use std::cell::OnceCell;
 use std::rc::Rc;
 
-pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
+pub(super) use definition::ranked_fields;
+
+/// One lazy build attempt per schema, shared by every function that ranks coordinates.
+pub(super) type SharedIndex = Rc<OnceCell<tantivy::Result<index::SearchIndex>>>;
+
+pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, index: SharedIndex) {
   let schema = Rc::clone(schema);
-  let index = OnceCell::new();
   let search = Rc::new(move |query: Dynamic, options: Map| definition::search_schema(&schema, &index, query, options));
   let plain = Rc::clone(&search);
   FuncRegistration::new("search_schema")
