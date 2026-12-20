@@ -22,7 +22,7 @@ mod shared;
 pub(super) use executable::Selected;
 pub(in crate::codemode) use projections::compact_projection;
 pub(super) use projections::{FieldPath, PathStep, REFERENCE_KINDS, Reference, RootFields, SearchResult, TypeSummary};
-use rhai::{Dynamic, Module};
+use rhai::{Dynamic, FuncRegistration, Module};
 pub(super) use schema::{native_definition, type_kind};
 
 pub(in crate::codemode) fn module() -> Module {
@@ -36,4 +36,12 @@ pub(in crate::codemode) fn module() -> Module {
 
 fn optional(text: Option<&impl ToString>) -> Dynamic {
   text.map_or(Dynamic::UNIT, |s| s.to_string().into())
+}
+
+// Only the canonical getter has parameter metadata, so aliases stay out of the MCP reference.
+fn getters(name: &str, alias: &str, info: [&str; 2]) -> [FuncRegistration; 2] {
+  [
+    FuncRegistration::new_getter(name).with_params_info(info),
+    FuncRegistration::new_getter(alias),
+  ]
 }

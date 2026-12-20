@@ -34,7 +34,7 @@ struct Function {
   doc_comments: Vec<String>,
   #[serde(default)]
   params: Vec<Parameter>,
-  return_type: String,
+  return_type: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -77,11 +77,11 @@ Functions:
   let mut types = BTreeMap::<String, String>::new();
   for function in metadata.functions {
     if let Some(property) = function.name.strip_prefix("get$") {
-      if let [receiver] = function.params.as_slice() {
+      if let ([receiver], Some(return_type)) = (function.params.as_slice(), function.return_type) {
         types
           .entry(receiver.type_name.clone())
           .or_default()
-          .push_str(&format!(" {property}: {},", function.return_type));
+          .push_str(&format!(" {property}: {return_type},"));
       }
     } else if !function.name.starts_with("index$get$") {
       text.push_str(&format!("  {}\n", function.signature));

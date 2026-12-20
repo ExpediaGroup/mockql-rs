@@ -128,6 +128,8 @@ Aliases: `type` maps to `object`, and `enumValue` maps to `enum_value`.
 
 `type.text` preserves list and non-null markers. `type.named_type` strips them. For `FilmCharactersConnection.characters`, the two values are `[Person]` and `Person`.
 
+Rhai also accepts `type.signature` for `type.text` and `.args` for `.arguments`. The getters `named_type`, `is_list`, `is_non_null`, `type_kind`, `is_required`, `has_default_value`, `default_value` and `deprecation_reason` also accept camelCase, for example `field.type.namedType`. These aliases apply only to native getters. Map keys, JSON output and the `search` reference keep their original names.
+
 ```rhai
 let field = get_field(get_type("FilmCharactersConnection"), "characters");
 describe_type(field.type.named_type, #{limit: 5}).fields

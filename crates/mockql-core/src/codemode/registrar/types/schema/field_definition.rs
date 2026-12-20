@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::super::optional;
+use super::super::{getters, optional};
 use super::{deprecation, field_signature};
 use apollo_compiler::Node;
 use apollo_compiler::ast::FieldDefinition;
@@ -32,11 +32,15 @@ pub(super) fn register(module: &mut Module) {
   FuncRegistration::new_getter("argument_count")
     .with_params_info(["field: FieldDefinition", "int"])
     .set_into_module(module, |field: &mut Node<FieldDefinition>| field.arguments.len() as INT);
-  FuncRegistration::new_getter("arguments")
-    .with_params_info(["field: FieldDefinition", "[InputValueDefinition]"])
-    .set_into_module(module, |field: &mut Node<FieldDefinition>| {
+  for getter in getters(
+    "arguments",
+    "args",
+    ["field: FieldDefinition", "[InputValueDefinition]"],
+  ) {
+    getter.set_into_module(module, |field: &mut Node<FieldDefinition>| {
       Dynamic::from_iter(field.arguments.iter().cloned())
     });
+  }
   FuncRegistration::new_getter("description")
     .with_params_info(["field: FieldDefinition", "String?"])
     .set_into_module(module, |field: &mut Node<FieldDefinition>| {
@@ -47,9 +51,13 @@ pub(super) fn register(module: &mut Module) {
     .set_into_module(module, |field: &mut Node<FieldDefinition>| {
       Dynamic::from_iter(field.directives.iter().cloned())
     });
-  FuncRegistration::new_getter("deprecation_reason")
-    .with_params_info(["field: FieldDefinition", "String?"])
-    .set_into_module(module, |field: &mut Node<FieldDefinition>| {
+  for getter in getters(
+    "deprecation_reason",
+    "deprecationReason",
+    ["field: FieldDefinition", "String?"],
+  ) {
+    getter.set_into_module(module, |field: &mut Node<FieldDefinition>| {
       deprecation(&field.directives)
     });
+  }
 }

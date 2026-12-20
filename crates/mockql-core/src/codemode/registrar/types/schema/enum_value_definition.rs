@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::super::optional;
+use super::super::{getters, optional};
 use super::deprecation;
 use apollo_compiler::Node;
 use apollo_compiler::ast::EnumValueDefinition;
@@ -33,9 +33,13 @@ pub(super) fn register(module: &mut Module) {
     .set_into_module(module, |item: &mut Node<EnumValueDefinition>| {
       Dynamic::from_iter(item.directives.iter().cloned())
     });
-  FuncRegistration::new_getter("deprecation_reason")
-    .with_params_info(["item: EnumValueDefinition", "String?"])
-    .set_into_module(module, |item: &mut Node<EnumValueDefinition>| {
+  for getter in getters(
+    "deprecation_reason",
+    "deprecationReason",
+    ["item: EnumValueDefinition", "String?"],
+  ) {
+    getter.set_into_module(module, |item: &mut Node<EnumValueDefinition>| {
       deprecation(&item.directives)
     });
+  }
 }

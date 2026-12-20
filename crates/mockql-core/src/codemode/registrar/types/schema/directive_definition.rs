@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::super::optional;
+use super::super::{getters, optional};
 use apollo_compiler::Node;
 use apollo_compiler::ast::DirectiveDefinition;
 use rhai::{Dynamic, FuncRegistration, INT, Module};
@@ -43,11 +43,15 @@ pub(super) fn register(module: &mut Module) {
   FuncRegistration::new_getter("argument_count")
     .with_params_info(["d: DirectiveDefinition", "int"])
     .set_into_module(module, |d: &mut Node<DirectiveDefinition>| d.arguments.len() as INT);
-  FuncRegistration::new_getter("arguments")
-    .with_params_info(["d: DirectiveDefinition", "[InputValueDefinition]"])
-    .set_into_module(module, |d: &mut Node<DirectiveDefinition>| {
+  for getter in getters(
+    "arguments",
+    "args",
+    ["d: DirectiveDefinition", "[InputValueDefinition]"],
+  ) {
+    getter.set_into_module(module, |d: &mut Node<DirectiveDefinition>| {
       Dynamic::from_iter(d.arguments.iter().cloned())
     });
+  }
   FuncRegistration::new_getter("repeatable")
     .with_params_info(["d: DirectiveDefinition", "bool"])
     .set_into_module(module, |d: &mut Node<DirectiveDefinition>| d.repeatable);
