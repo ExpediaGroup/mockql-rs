@@ -30,10 +30,43 @@ async fn with_server(version: ProtocolVersion, check: impl AsyncFnOnce(&Peer<Rol
   )
   .unwrap();
   let path = schema.path().to_owned();
-  with_args(version, &["--schema", path.to_str().unwrap()], async move |client| {
-    schema.close().unwrap();
-    check(client).await;
-  })
+  with_args(version, &["--schema", path.to_str().unwrap()], check).await;
+  schema.close().unwrap();
+}
+
+#[tokio::test]
+async fn loads_the_schema_on_first_call_and_retries_failed_loads() {
+  let dir = tempfile::tempdir().unwrap();
+  let path = dir.path().join("schema.graphql");
+  let execute = CallToolRequestParams::new("execute")
+    .with_arguments([("code".into(), json!("get_root_types().query"))].into_iter().collect());
+  with_args(
+    ProtocolVersion::V_2025_06_18,
+    &["--schema", path.to_str().unwrap()],
+    async |client| {
+      // The handshake and tools/list succeed before the schema exists.
+      assert_eq!(client.list_all_tools().await.unwrap().len(), 2);
+      let missing = client.call_tool(execute.clone()).await.unwrap();
+      assert_eq!(missing.is_error, Some(true));
+      assert!(
+        missing.structured_content.unwrap()["error"]
+          .as_str()
+          .unwrap()
+          .starts_with("Schema load failed")
+      );
+      let search = client.call_tool(CallToolRequestParams::new("search")).await.unwrap();
+      assert_eq!(search.is_error, Some(true));
+
+      std::fs::write(&path, "type Query { hello: String }").unwrap();
+      let loaded = client.call_tool(execute.clone()).await.unwrap();
+      assert_eq!(loaded.structured_content.unwrap()["result"], "Query");
+
+      // Later calls reuse the loaded schema.
+      std::fs::remove_file(&path).unwrap();
+      let reused = client.call_tool(execute).await.unwrap();
+      assert_eq!(reused.structured_content.unwrap()["result"], "Query");
+    },
+  )
   .await;
 }
 

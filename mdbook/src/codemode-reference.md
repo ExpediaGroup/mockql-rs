@@ -1,6 +1,6 @@
 # Code Mode reference
 
-`mockql codemode` starts an MCP server over standard input and output. The server loads the schema once at startup. The examples use the [Star Wars API](commands/codemode.md#connect-an-mcp-client).
+`mockql codemode` starts an MCP server over standard input and output. The server loads the schema on the first tool call and reuses it until it exits. If loading fails, the call returns the error and the next call tries again. The examples use the [Star Wars API](commands/codemode.md#connect-an-mcp-client).
 
 ```bash
 mockql codemode --graphql-url https://swapi-graphql.netlify.app/graphql

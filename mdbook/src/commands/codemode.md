@@ -4,7 +4,7 @@ Build a query that lists the characters in *A New Hope* and each character's hom
 
 ## Connect an MCP client
 
-Add this server to your MCP client. The client starts `mockql codemode`, which reads the SWAPI schema once at startup.
+Add this server to your MCP client. The client starts `mockql codemode`, which reads the SWAPI schema on the first tool call and keeps it until the server exits.
 
 ```json
 {
