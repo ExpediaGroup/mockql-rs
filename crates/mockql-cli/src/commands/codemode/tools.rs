@@ -62,14 +62,17 @@ impl Server {
   }
 
   /// Run Rhai against the loaded schema; return JSON, not GraphQL nodes. Names exact; patterns ignore case, "" matches all.
-  /// Pass the question and likely schema terms in one string: search_schema("Who copied this repository? Repository forks owner login", #{kinds: ["field"]}).
-  /// Results include .coordinate, .signature and native .definition.
+  /// For a question, start with slice_schema("film characters and their homeworlds"). It returns SDL text with root paths and related fields. It may omit fields or be empty; validate against the full schema.
+  /// slice_schema also accepts 1–4 phrases as an array. Options: #{operation: "query", max_bytes: 10000}; also mutation or subscription.
+  /// For individual matches, pass the question and likely schema terms in one string. search_schema returns an array directly; each item has .coordinate, .signature and native .definition:
+  /// search_schema("film characters", #{kinds: ["field"]}).map(|f| [f.coordinate, f.signature])
   /// Roots: get_root_fields_by_pattern("trip").query.map(|f| f.signature) (also .mutation, .subscription).
-  /// Fields: get_fields(get_type("User")).map(|f| f.signature). Types: get_types_by_pattern("user").map(|t| t.name).
-  /// Required args: get_field(get_type(get_root_types().query),"user").arguments.filter(|a| a.is_required).map(|a| a.signature)
+  /// Fields: get_fields("User") or get_fields(get_type("User")) accept a name or type; get_fields_by_pattern("User", ["name", "email"]).map(|f| f.signature).
+  /// Summaries/search: describe_type("User", #{limit: 5}); search_schema("email", #{on: "User", limit: 5}). Types: get_types_by_pattern("user").map(|t| t.name).
+  /// Paths: follow_fields(get_root_types().query, ["user", "id"]).required_arguments or find_paths(get_root_types().query, "User"); shortest_path returns names and type conditions without arguments.
+  /// References: find_references("User").items are direct reference entries sorted by coordinate, exposing .coordinate, .kind, .signature and native .definition; get_references("User").fields are coordinate strings.
   /// For nested fields:
   /// get_root_fields_by_pattern("trip").query.map(|f| [f.signature, get_fields(get_type(f.type.named_type)).extract(0, 5).map(|c| c.signature)])
-  /// Paths: shortest_path(get_root_types().query,"User"). References: get_references("User").fields.
   /// Local: validate(source) checks a document. validate_request(request) also checks variable values. Both return errors or [].
   /// Request: #{query: source, variables: #{id: "1"}, operationName: "Film"}. Supply operationName for multiple operations.
   /// Batch independent discovery in one script, e.g. [get_fields(get_type("User")).map(|f| f.signature), get_input_fields(get_type("Filter")).map(|f| f.signature), get_values(get_type("Status")).map(|v| v.value), get_implementations(get_type("Node")).map(|t| t.name)].

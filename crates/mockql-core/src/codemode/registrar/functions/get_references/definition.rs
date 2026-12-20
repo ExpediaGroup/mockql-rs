@@ -12,19 +12,73 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use super::super::get_type::lookup_type;
 use super::super::{ScriptResult, get_fields::fields};
-use apollo_compiler::{Name, Schema, collections::HashMap};
+use apollo_compiler::collections::HashMap;
+use apollo_compiler::{Name, Schema};
 use rhai::{Dynamic, Map};
+use std::cell::OnceCell;
 
-#[derive(Default)]
-pub(super) struct References {
+#[derive(Debug, Default)]
+pub(in super::super) struct References {
   fields: Vec<String>,
   arguments: Vec<String>,
   input_fields: Vec<String>,
   directive_arguments: Vec<String>,
 }
 
-pub(super) fn index(schema: &Schema) -> HashMap<Name, References> {
+impl References {
+  pub(in super::super) fn entries(&self) -> impl Iterator<Item = (&str, &'static str)> {
+    [
+      ("field", &self.fields),
+      ("argument", &self.arguments),
+      ("input_field", &self.input_fields),
+      ("directive_argument", &self.directive_arguments),
+    ]
+    .into_iter()
+    .flat_map(|(kind, coordinates)| coordinates.iter().map(move |coordinate| (coordinate.as_str(), kind)))
+  }
+
+  pub(in super::super) fn to_map(&self) -> Map {
+    Map::from_iter([
+      ("fields".into(), Dynamic::from_iter(self.fields.iter().cloned())),
+      ("arguments".into(), Dynamic::from_iter(self.arguments.iter().cloned())),
+      (
+        "input_fields".into(),
+        Dynamic::from_iter(self.input_fields.iter().cloned()),
+      ),
+      (
+        "directive_arguments".into(),
+        Dynamic::from_iter(self.directive_arguments.iter().cloned()),
+      ),
+    ])
+  }
+}
+
+pub(in super::super) struct ReferenceIndex(OnceCell<HashMap<Name, References>>);
+
+impl ReferenceIndex {
+  pub(in super::super) fn new() -> Self {
+    Self(OnceCell::new())
+  }
+
+  pub(in super::super) fn lookup<'a>(
+    &'a self,
+    schema: &Schema,
+    caller: &str,
+    name: &str,
+  ) -> ScriptResult<&'a References> {
+    lookup_type(schema, caller, name)?;
+    let references = self
+      .0
+      .get_or_init(|| index(schema))
+      .get(name)
+      .ok_or_else(|| format!("{caller}: schema has no type named `{name}`"))?;
+    Ok(references)
+  }
+}
+
+fn index(schema: &Schema) -> HashMap<Name, References> {
   let mut index: HashMap<_, _> = schema
     .types
     .keys()
@@ -71,20 +125,21 @@ pub(super) fn index(schema: &Schema) -> HashMap<Name, References> {
   index
 }
 
-pub(super) fn get_references(index: &HashMap<Name, References>, name: &str) -> ScriptResult<Map> {
-  let refs = index
-    .get(name)
-    .ok_or_else(|| format!("get_references: schema has no type named `{name}`"))?;
-  Ok(Map::from_iter([
-    ("fields".into(), Dynamic::from_iter(refs.fields.iter().cloned())),
-    ("arguments".into(), Dynamic::from_iter(refs.arguments.iter().cloned())),
-    (
-      "input_fields".into(),
-      Dynamic::from_iter(refs.input_fields.iter().cloned()),
-    ),
-    (
-      "directive_arguments".into(),
-      Dynamic::from_iter(refs.directive_arguments.iter().cloned()),
-    ),
-  ]))
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::to_schema_with_mock_directive;
+
+  #[test]
+  fn lookup_validates_before_building_index_and_handles_zero_references() {
+    let schema = to_schema_with_mock_directive("type Query { ok: Boolean } type Unused { ok: Boolean }").unwrap();
+    let index = ReferenceIndex::new();
+    let error = index.lookup(&schema, "find_references", "query").unwrap_err();
+    assert!(error.to_string().contains("did you mean `Query`?"), "{error}");
+    assert!(index.0.get().is_none());
+    let empty = index.lookup(&schema, "find_references", "Unused").unwrap();
+    assert_eq!(empty.entries().count(), 0);
+    assert_eq!(empty.to_map().len(), 4);
+    assert!(index.0.get().is_some());
+  }
 }

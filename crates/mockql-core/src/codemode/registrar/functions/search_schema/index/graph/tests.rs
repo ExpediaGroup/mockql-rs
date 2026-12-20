@@ -24,6 +24,7 @@ fn request(text: &str, kinds: &[&'static str]) -> SearchRequest {
   SearchRequest {
     query: text.into(),
     kinds: kinds.to_vec(),
+    owner: None,
     limit: 50,
   }
 }
@@ -61,6 +62,10 @@ fn only_builds_graph_for_eligible_searches() {
   for kinds in [&[][..], &["field", "input_field"], &["scalar"]] {
     assert_eq!(Space::for_request(&request("item name", kinds)), None);
   }
+  let mut owner_scoped = request("item name", &["field"]);
+  owner_scoped.owner = Some("Item".into());
+  assert_eq!(Space::for_request(&owner_scoped), None);
+  assert!(i.discover(&owner_scoped).unwrap().is_none());
   for term in ["items", "Item.name", "show me", "... !!!", "xyzzy plugh"] {
     let req = request(term, &["field"]);
     assert!(i.discover(&req).unwrap().is_none());
@@ -80,7 +85,7 @@ fn rare_leaf_beats_saturated_boilerplate_and_limits_are_prefixes() {
   let i = index(&sdl);
   for term in ["customer tax id", "customer tax number"] {
     let mut req = request(term, &["field"]);
-    let lexical = i.lexical(&req.query, &req.kinds, 50).unwrap();
+    let lexical = i.lexical(&req.query, &req.kinds, None, 50).unwrap();
     assert!(
       lexical
         .iter()
@@ -112,7 +117,7 @@ fn filters_all_positive_types_before_limit() {
     let i = index(&sdl);
     let req = request("customer details", &[wanted]);
     let hits = results(&i, &req);
-    assert!(hits.len() >= i.lexical(&req.query, &req.kinds, 50).unwrap().len());
+    assert!(hits.len() >= i.lexical(&req.query, &req.kinds, None, 50).unwrap().len());
     assert_eq!(hits, ["Target"]);
     let both = results(&i, &request("customer details", &["object", "interface"]));
     assert_eq!(

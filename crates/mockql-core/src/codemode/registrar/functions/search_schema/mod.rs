@@ -14,11 +14,14 @@
 
 //! Register both `search_schema` overloads against the same schema and lazy index.
 //! `definition` connects Rhai request validation, coordinate collection, and ranked search.
+//! `ranked_fields` reuses that index and ranking for other schema functions.
 
 mod coordinates;
 mod definition;
 mod index;
 mod request;
+#[cfg(test)]
+mod tests;
 
 use crate::codemode::registrar::{DEFAULT_SEARCH_LIMIT, MAX_PHRASE_BYTES, MAX_SEARCH_LIMIT, SEARCH_KINDS};
 use apollo_compiler::Schema;
@@ -27,9 +30,13 @@ use rhai::{Dynamic, FuncRegistration, Map, Module};
 use std::cell::OnceCell;
 use std::rc::Rc;
 
-pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
+pub(super) use definition::ranked_fields;
+
+/// One lazy build attempt per schema, shared by every function that ranks coordinates.
+pub(super) type SharedIndex = Rc<OnceCell<tantivy::Result<index::SearchIndex>>>;
+
+pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, index: SharedIndex) {
   let schema = Rc::clone(schema);
-  let index = OnceCell::new();
   let search = Rc::new(move |query: Dynamic, options: Map| definition::search_schema(&schema, &index, query, options));
   let plain = Rc::clone(&search);
   FuncRegistration::new("search_schema")
@@ -44,10 +51,11 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
     .in_global_namespace()
     .with_params_info(["query: String", "options: Map", "[SearchResult]"])
     .with_comments([
-      format!(
-        "/// A multiword query follows return types for field-only or object/interface searches. Options: #{{kinds: [\"field\"], limit: {DEFAULT_SEARCH_LIMIT}}}."
+      &format!(
+        "/// A multiword query follows return types for field-only or object/interface searches. Options: #{{kinds: [\"field\"], limit: {DEFAULT_SEARCH_LIMIT}, on: \"OwnerType\"}}."
       ),
-      format!(
+      "/// `on` takes an exact case-sensitive object or interface name, implies kinds: [\"field\"], and ranks that owner's output fields lexically (no return-type graph) before the limit.",
+      &format!(
         "/// Limit 1–{MAX_SEARCH_LIMIT}, default {DEFAULT_SEARCH_LIMIT}. Kinds: {}.",
         SEARCH_KINDS.join(", ")
       ),

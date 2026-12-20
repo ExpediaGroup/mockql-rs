@@ -85,7 +85,7 @@ impl ScriptRuntime {
         // Once over budget, stop expanding: the size check below rejects the whole output.
         let mut entries = 0;
         value.deep_scan(|item| {
-          if entries <= MAX_MAP && let Some(map) = registrar::types::compact_search_result(item) {
+          if entries <= MAX_MAP && let Some(map) = registrar::types::compact_projection(item) {
             entries += map.len();
             *item = Dynamic::from_map(map);
           }

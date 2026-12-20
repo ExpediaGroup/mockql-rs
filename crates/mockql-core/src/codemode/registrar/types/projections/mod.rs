@@ -12,16 +12,21 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Script views that group schema definitions or pair them with search evidence.
-//! Before JSON serialization, `ScriptRuntime::execute` replaces each search result with its compact view.
+//! Custom Rhai views (`RootFields`, `SearchResult`, `Reference`) and JSON-ready maps (`FieldPath`, `TypeSummary`) that
+//! group schema definitions or pair them with search evidence. Before JSON serialization,
+//! `ScriptRuntime::execute` replaces each search result or reference projection with its compact view.
 
+mod field_path;
 mod root_fields;
 mod search_result;
+mod type_summary;
 
+pub(in crate::codemode::registrar) use field_path::{FieldPath, PathStep};
 use rhai::Module;
 pub(in crate::codemode::registrar) use root_fields::RootFields;
-pub(in crate::codemode::registrar) use search_result::SearchResult;
-pub(in crate::codemode) use search_result::compact_search_result;
+pub(in crate::codemode) use search_result::compact_projection;
+pub(in crate::codemode::registrar) use search_result::{REFERENCE_KINDS, Reference, SearchResult};
+pub(in crate::codemode::registrar) use type_summary::TypeSummary;
 
 pub(super) fn register(module: &mut Module) {
   root_fields::register(module);

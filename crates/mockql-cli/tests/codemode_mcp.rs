@@ -184,7 +184,20 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
     );
     // A client with only tools/list can run the example without calling search first.
     let description = tool.description.as_deref().unwrap();
+    assert!(description.contains("slice_schema("));
     assert!(description.contains("likely schema terms in one string"));
+    let ranked = description
+      .lines()
+      .find(|line| line.starts_with("search_schema("))
+      .unwrap();
+    let ranked = client
+      .call_tool(execute(&ranked.replace("film characters", "my trips")))
+      .await
+      .unwrap();
+    assert_eq!(
+      ranked.structured_content.unwrap()["result"][0],
+      json!(["Query.myTrips", "myTrips(first: Int = 3): [Trip!]!"])
+    );
     let example = description
       .lines()
       .find(|line| line.starts_with("get_root_fields_by_pattern"))
@@ -259,6 +272,71 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
         assert_eq!(payload["result"], 42);
       }
     }
+  })
+  .await;
+}
+
+#[tokio::test]
+async fn discovery_helpers_compose_over_stdio() {
+  with_server(ProtocolVersion::V_2026_07_28, async |client| {
+    let reference = client.call_tool(CallToolRequestParams::new("search")).await.unwrap();
+    let text = &reference.content[0].as_text().unwrap().text;
+    for signature in [
+      "get_fields_by_pattern(name: String, pattern: String) -> [FieldDefinition]",
+      "describe_type(name: String, options: Map) -> Map",
+      "find_references(name: String, options: Map) -> Map",
+      "follow_fields(from: String, steps: [String]) -> Map",
+      "find_paths(from: String, to: String, options: Map) -> [Map]",
+    ] {
+      assert!(text.contains(signature), "search reference is missing {signature}");
+    }
+    assert!(text.contains("on: \"OwnerType\""), "missing on option");
+    assert!(text.contains("slice_schema("));
+
+    let run = async |code: &str| {
+      let request =
+        CallToolRequestParams::new("execute").with_arguments([("code".into(), json!(code))].into_iter().collect());
+      let reply = client.call_tool(request).await.unwrap();
+      assert_ne!(reply.is_error, Some(true));
+      reply.structured_content.unwrap()["result"].clone()
+    };
+    let code = r#"
+      let field = get_fields_by_pattern("Query", "trip")[0];
+      let trip = describe_type("Trip", #{limit: 1});
+      let hit = search_schema("trips", #{on: "Query", limit: 1})[0];
+      let refs = find_references("Trip", #{kinds: ["field"]});
+      #{
+        excerpt: slice_schema(["my trips", "trip id"], #{max_bytes: 256}),
+        field: [field.signature, field.type.named_type],
+        trip: [trip.name, trip.kind, trip.fields],
+        hit: [hit.coordinate, hit.signature],
+        hit_type: type_of(hit),
+        refs: [refs.total, refs.truncated, refs.items.map(|r| [r.coordinate, r.definition.type.named_type])],
+        ref_type: type_of(refs.items[0]),
+        followed: follow_fields("Query", [field.name, "id"]),
+        paths: find_paths("Query", "Trip.id", #{limit: 1})
+      }
+    "#;
+    let result = run(code).await;
+    let excerpt = result["excerpt"].as_str().unwrap();
+    assert!(excerpt.len() <= 256);
+    assert!(excerpt.contains("myTrips(first: Int = 3): [Trip!]!"));
+    assert!(excerpt.contains("id: ID!"));
+    assert_eq!(result["field"], json!(["myTrips(first: Int = 3): [Trip!]!", "Trip"]));
+    assert_eq!(result["trip"], json!(["Trip", "object", ["id: ID!"]]));
+    assert_eq!(result["hit"][0], json!("Query.myTrips"));
+    assert_eq!(result["hit"][1], json!("myTrips(first: Int = 3): [Trip!]!"));
+    assert_eq!(result["hit_type"], json!("SearchResult"));
+    assert_eq!(result["refs"], json!([1, false, [["Query.myTrips", "Trip"]]]));
+    assert_eq!(result["ref_type"], json!("Reference"));
+    assert_eq!(result["followed"]["from"], json!("Query"));
+    assert_eq!(result["followed"]["to"], json!("ID"));
+    assert_eq!(result["followed"]["depth"], json!(2));
+    assert_eq!(result["followed"]["steps"][0]["coordinate"], json!("Query.myTrips"));
+    assert_eq!(result["followed"]["steps"][1]["coordinate"], json!("Trip.id"));
+    assert_eq!(result["followed"]["required_arguments"], json!([]));
+    assert_eq!(result["paths"].as_array().unwrap().len(), 1);
+    assert_eq!(result["paths"][0], result["followed"]);
   })
   .await;
 }

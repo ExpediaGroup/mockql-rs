@@ -52,13 +52,13 @@ The server loads the schema once and runs Rhai scripts locally without an LLM pr
 {"code":"get_root_fields_by_pattern(\"\").query.map(|f| [f.name, f.type.text])"}
 ```
 
-When you don't know the field name, use [local schema search](mdbook/src/codemode-reference.md#schema-search) in `execute`:
+For a [schema excerpt](mdbook/src/codemode-reference.md#schema-slices) showing related fields and how to reach them, use `execute`:
 
 ```json
-{"code":"search_schema(\"Who owns the forks of a repository?\", #{kinds: [\"field\"]})"}
+{"code":"slice_schema(\"Who owns the forks of a repository?\")"}
 ```
 
-Call `search` with `{}` for schema counts and the Rhai reference.
+A slice can omit fields or be empty. Use [`search_schema`](mdbook/src/codemode-reference.md#schema-search) for ranked matches or `resolve_schema_coordinate` for an exact lookup. Call `search` with `{}` for schema counts and the Rhai reference.
 
 Use `validate_request(#{query: source, variables: #{id: "1"}})` to check inputs offline. With `--graphql-url`, pass the same map to `execute_operation(request)` to [run a live query](mdbook/src/codemode-reference.md#live-operations). Mutations require `--allow-mutations`. `--schema` stays offline.
 

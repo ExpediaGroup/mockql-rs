@@ -40,20 +40,49 @@ Pattern searches match part of a name and ignore case. An empty string matches e
 
 To inspect all three roots, map the result directly. Matches appear in query, mutation, then subscription order. `operation` distinguishes roots even when fields share a name, `coordinate` uses the schema's actual root type, and `definition` provides the full field definition.
 
-`get_fields` accepts either an exact type name or a type from `get_type`. This script returns each signature and the first five fields on its return type.
+`get_fields` accepts either an exact type name or a type from `get_type`. `get_fields_by_pattern` accepts the same receivers, plus one case-insensitive substring or an array of 1 to 50 substrings (OR). It returns native `FieldDefinition` values in declaration order without capping result fields, or `[]` for other kinds. Use it when you know the owner type but not the field name.
+
+```rhai
+get_fields_by_pattern("Film", ["title", "director"]).map(|f| f.signature)
+```
+
+`describe_type` summarizes one exact type as a JSON-ready map with `name`, `kind`, `total` (number of matches in the main member list before `limit`), and `truncated` (true if any list was cut). It adds `fields` and `interfaces` for objects and interfaces, `possible_types` for interfaces and unions, `input_fields`, `required_fields`, and `is_one_of` for input objects, and `values` for enums. Scalars have only the common keys.
+
+Options: `pattern` filters member names case-insensitively without filtering `interfaces` or `possible_types`; `limit` is an integer from 1 to 50, default 20; `include_deprecated: true` keeps deprecated members, default `false`.
 
 ```rhai
 get_root_fields_by_pattern("film").map(|f| #{
 	operation: f.operation,
 	coordinate: f.coordinate,
 	field: f.signature,
-	children: get_fields(f.type.named_type).extract(0, 5).map(|c| c.signature)
+	children: describe_type(f.type.named_type, #{limit: 5}).fields
 })
 ```
 
+## Schema slices
+
+Start with `slice_schema` when you need related fields and the paths that connect them to an operation root. It returns a string of GraphQL schema definition language (SDL), not a query or data.
+
+```rhai
+slice_schema("film characters and their homeworlds")
+```
+
+When a question spans separate parts of the schema, pass one phrase per part: MockQL ranks each phrase separately and takes matches from each in turn.
+
+```rhai
+slice_schema(["film characters", "person homeworld"], #{max_bytes: 6000})
+```
+
+Pass one nonblank phrase or an array of 1–4 such phrases, each at most 500 UTF-8 bytes. MockQL interleaves ranked field matches, connects reachable fields to the root and adds nearby fields as space permits.
+
+- `operation` selects the schema's `query` (default), `mutation` or `subscription` root. An unavailable root is an error. This only inspects the schema; it never runs an operation.
+- `max_bytes` limits the SDL string to 1–16,000 UTF-8 bytes (default 10,000), not tokens. If no reachable match is found or no excerpt fits, the result is `""`.
+
+Treat the slice as a guide, not a standalone schema. It can omit fields, including optional input fields, or show only a type name (for example, for a large enum). Use `get_type` for a full definition and `validate` to check a draft against the full schema.
+
 ## Schema search
 
-The first `search_schema` call builds a Tantivy index in memory. The index covers names, descriptions, and related schema terms. Later calls in the same session reuse it.
+The first `search_schema` or `slice_schema` call builds a shared Tantivy index in memory. The index covers names, descriptions, and related schema terms. Later calls in the same session reuse it.
 
 ```rhai
 search_schema("film characters", #{kinds: ["field"], limit: 5})
@@ -63,6 +92,12 @@ For one multiword question, filter to `field` alone or to `object`, `interface`,
 
 Identifiers, coordinates, unfiltered searches and other kind combinations use lexical search. Both paths run locally without embeddings or a model call.
 
+Add `on` to search only output fields declared directly by one exact, case-sensitive object or interface type. MockQL filters by owner before ranking and applying `limit`, and uses lexical BM25 ranking without following return types. With `on`, omit `kinds` or pass `kinds: ["field"]`; other kinds are an error.
+
+```rhai
+search_schema("title", #{on: "Film", limit: 3}).map(|hit| hit.coordinate)
+```
+
 The graph ranking heuristics were developed on the GraphQL AI working group's public retrieval prompts, not a held-out evaluation. Those prompts exercise field-only and combined object/interface searches; single-kind type filters are covered by unit tests. English stemming can treat words such as `listing` as common words in a question.
 
 | Input | Accepted values |
@@ -70,6 +105,7 @@ The graph ranking heuristics were developed on the GraphQL AI working group's pu
 | Query | One nonblank string of up to 500 UTF-8 bytes. Append likely schema terms to the question in the same string. |
 | `limit` | An integer from 1 to 50. The default is 10. |
 | `kinds` | A nonempty array of kinds. MockQL filters results before applying the limit. The default includes all kinds. |
+| `on` | An exact object or interface type name. Returns only that type's output fields, implies field-only results, and filters before the limit. |
 
 `search_schema` returns an array of `SearchResult` objects in rank order, or `[]` if nothing matches. JSON results contain `coordinate`, `kind`, and `signature`. Rhai also exposes `name`, `description` when present, and `definition`.
 
@@ -94,8 +130,7 @@ Aliases: `type` maps to `object`, and `enumValue` maps to `enum_value`.
 
 ```rhai
 let field = get_field(get_type("FilmCharactersConnection"), "characters");
-let person = get_type(field.type.named_type);
-get_fields(person).extract(0, 5).map(|f| #{ name: f.name, type: f.type.text })
+describe_type(field.type.named_type, #{limit: 5}).fields
 ```
 
 `get_implementations` (alias `get_possible_types`) lists the possible concrete types for both interfaces and unions:
@@ -113,7 +148,7 @@ let root = get_root_types().query;
 shortest_path(root, "Film")  // ["film"]
 ```
 
-`shortest_path` returns the path with the fewest fields. For ties, it prefers fewer type conditions such as `... on Person`. The path omits field arguments.
+`shortest_path` returns the path with the fewest fields. For ties, it prefers fewer type conditions such as `... on Person`. The path omits field arguments; use `follow_fields` or `find_paths` for signatures, types, and required arguments.
 
 An interface or union counts as a match if it shares a possible object type with the current selection.
 
@@ -123,10 +158,51 @@ An interface or union counts as a match if it shares a possible object type with
 | No path connects the types | `()` in Rhai, `null` in JSON |
 | Either name is unknown | Error |
 
-`get_references` lists only direct references. It groups them by `fields`, `arguments`, `input_fields`, and `directive_arguments`. A field that returns `[Person]` counts as a reference to `Person`.
+`follow_fields(from, steps)` validates one output path from an exact type name. Each step is a field name or a type condition such as `"... on Person"`; a condition refines the current object, interface, or union to an overlapping type. Paths allow at most 16 steps; unknown types or fields, impossible refinements, and aliases raise an error. It returns a field path map:
+
+| Key | Value |
+| --- | --- |
+| `from`, `to` | Starting and ending type names. |
+| `depth` | Number of field steps; type conditions do not increase it. |
+| `steps` | Field and type condition steps in order. |
+| `required_arguments` | Required arguments (non-null without defaults) of fields on the path, each `#{coordinate, type}`, for example hypothetical `#{coordinate: "Catalog.product(sku:)", type: "String!"}`. |
+
+A field step contains `coordinate`, `name`, `signature`, `type`, and `named_type`. A type condition step contains `type_condition`. `type` preserves list and non-null markers; `named_type` strips them.
+
+```rhai
+let root = get_root_types().query;
+follow_fields(root, ["film", "characterConnection", "characters", "homeworld"])
+```
+
+`find_paths(from, to, options)` returns an array of simple field path maps with the same signatures and required arguments as `follow_fields`. Results are ordered by fewest total path steps, then fewer type conditions, with deterministic ties. `to` is a named output type or an exact `Type.field` coordinate; a field target ends the path at that field. The same type returns one path with `depth: 0`; no route within `max_depth` returns `[]`. If the search exhausts its bounded traversal budget before reaching `limit`, `find_paths` raises an error; narrow `max_depth`, `avoid_fields`, or the endpoints.
+
+| Option | Value |
+| --- | --- |
+| `limit` | An integer from 1 to 10. The default is 3. |
+| `max_depth` | An integer from 1 to 6. The default is 4. Counts only field steps; type conditions do not count. |
+| `avoid_fields` | An array of up to 64 exact `Type.field` coordinates to skip. |
+
+```rhai
+let root = get_root_types().query;
+find_paths(root, "Person", #{limit: 3, max_depth: 4, avoid_fields: ["Film.planetConnection"]})
+```
+
+`get_references` lists only direct references. It groups them by `fields`, `arguments`, `input_fields`, and `directive_arguments`. Each entry is a coordinate string. A field that returns `[Person]` counts as a reference to `Person`.
 
 ```rhai
 get_references("Person").fields.extract(0, 5)
+```
+
+`find_references(name, options)` returns direct uses as native `Reference` entries sorted by coordinate in `#{total, truncated, items}`, unlike ranked `SearchResult` results from `search_schema`. `total` counts matches after filtering, and `truncated` is true when `limit` cuts them. Each entry exposes `.coordinate`, `.kind`, `.signature`, and native `.definition`; JSON uses the same compact `coordinate`, `kind`, and `signature` keys.
+
+| Option | Value |
+| --- | --- |
+| `pattern` | Case-insensitive substring of the reference coordinate. |
+| `kinds` | Nonempty subset of `field`, `argument`, `input_field`, `directive_argument`. |
+| `limit` | An integer from 1 to 50. The default is 20. |
+
+```rhai
+find_references("Person", #{kinds: ["field"], pattern: "characters", limit: 5}).items
 ```
 
 `resolve_schema_coordinate` looks up a definition by its exact location in the schema, such as `Root.film(filmID:)`. The lookup skips the search index. Invalid or unknown coordinates raise an error.
@@ -295,7 +371,7 @@ On entry, `false` skips a subtree and `BREAK` stops the walk. On leave, only `BR
 
 ```rhai
 print("First five fields");
-get_fields(get_type("Film")).extract(0, 5).map(|f| f.signature)
+describe_type("Film", #{limit: 5}).fields
 ```
 
 Scripts cannot import files or choose a network destination. `--timeout` applies to introspection and live requests. Live requests also share the script's five-second deadline. `search` shows the active script limits.

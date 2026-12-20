@@ -52,8 +52,17 @@ The category of a **schema element**. `Repository.forks` has kind `field`, while
 **Definition**:
 The schema's declaration of a **schema element**. For `Repository.forks`, it describes which arguments the field accepts and what it returns, not which arguments a particular query supplies.
 
+**Required argument**:
+An argument whose type is non-null and has no default value. It describes what the caller must supply, not a value supplied in a **document**.
+
 **Signature**:
 A short form of a **definition**, such as `nodes: [Repository]`. A field signature includes the name, any arguments and their defaults, and the return type.
+
+**Type summary**:
+A filtered, bounded view of a type, not its full **definition**; it may include only part of the type's fields or details.
+
+**Schema slice**:
+A size-limited excerpt of the schema showing relevant **field paths** from an operation root. An omitted field may still exist in the full schema.
 
 **Named type**:
 The underlying type without list or non-null markers. `RepositoryConnection.nodes` returns `[Repository]`, so its named type is `Repository`.
@@ -67,11 +76,14 @@ A concrete object type that implements an interface or belongs to a union. `Repo
 A field on the type where an **operation** starts. In `Forks`, `Query.repository` is the root field and `Repository.forks` is a nested field.
 
 **Reference**:
-A direct use of a **named type** by a field, input field, field argument, or directive argument. `Repository.forks` refers to `RepositoryConnection` because it returns that type, even though `Repository` declares the field.
+A direct use of a **named type** by a field, input field, field argument, or directive argument. `Repository.forks` refers to `RepositoryConnection` because it returns that type, even though `Repository` declares the field. A reference is not a ranked **search result**.
 
 **Field path**:
-A route between types through output fields and any necessary **type conditions**. From `Query`, the path `repository` then `forks` reaches `RepositoryConnection` but omits the arguments needed to run the query.
+A route between types through output fields and any necessary **type conditions**. From `Query`, the path `repository` then `forks` reaches `RepositoryConnection`; it names fields, not their arguments or values. Unlike a **schema coordinate**, a field path can cross several fields and types to reach another type.
 _Avoid_: Schema coordinate
+
+**Path step**:
+One element of a **field path**: a field or a **type condition**. Depth counts field steps, not type condition steps.
 
 **Input type**:
 A scalar, enum, or input object that describes an accepted value. The `orderBy` argument accepts a `RepositoryOrder` input object whose `direction` field uses the `OrderDirection` enum.

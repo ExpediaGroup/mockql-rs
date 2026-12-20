@@ -708,7 +708,7 @@ fn search_schema_caps_results_and_rejects_invalid_options() {
     .result
     .unwrap_err();
   assert!(
-    error.contains("search_schema: unknown option `hints`; use kinds or limit"),
+    error.contains("search_schema: unknown option `hints`; use kinds, limit or on"),
     "{error}"
   );
   for code in [
