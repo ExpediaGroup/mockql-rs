@@ -61,7 +61,7 @@ get_root_fields_by_pattern("film").map(|f| #{
 
 ## Schema slices
 
-Start with `slice_schema` when you need related fields and the paths that connect them to an operation root. It returns a string of GraphQL schema definition language (SDL), not a query or data.
+Schema slicing is optional. If you already know the operation, you can validate it directly. Use `slice_schema` when you need related fields and their paths from an operation root together. It returns a string of GraphQL schema definition language (SDL), not a query or data.
 
 ```rhai
 slice_schema("film characters and their homeworlds")

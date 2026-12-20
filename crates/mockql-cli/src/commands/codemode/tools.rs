@@ -61,25 +61,17 @@ impl Server {
     self.reference.clone()
   }
 
-  /// Run Rhai against the loaded schema; return JSON, not GraphQL nodes. Names exact; patterns ignore case, "" matches all.
-  /// For a question, start with slice_schema("film characters and their homeworlds"). It returns SDL text with root paths and related fields. It may omit fields or be empty; validate against the full schema.
-  /// slice_schema also accepts 1–4 phrases as an array. Options: #{operation: "query", max_bytes: 10000}; also mutation or subscription.
-  /// For individual matches, pass the question and likely schema terms in one string. search_schema returns an array directly; each item has .coordinate, .signature and native .definition:
-  /// search_schema("film characters", #{kinds: ["field"]}).map(|f| [f.coordinate, f.signature])
-  /// Roots: get_root_fields_by_pattern("trip").query.map(|f| f.signature) (also .mutation, .subscription).
-  /// Fields: get_fields("User") or get_fields(get_type("User")) accept a name or type; get_fields_by_pattern("User", ["name", "email"]).map(|f| f.signature).
-  /// Summaries/search: describe_type("User", #{limit: 5}); search_schema("email", #{on: "User", limit: 5}). Types: get_types_by_pattern("user").map(|t| t.name).
-  /// Paths: follow_fields(get_root_types().query, ["user", "id"]).required_arguments or find_paths(get_root_types().query, "User"); shortest_path returns names and type conditions without arguments.
-  /// References: find_references("User").items are direct reference entries sorted by coordinate, exposing .coordinate, .kind, .signature and native .definition; get_references("User").fields are coordinate strings.
-  /// For nested fields:
-  /// get_root_fields_by_pattern("trip").query.map(|f| [f.signature, get_fields(get_type(f.type.named_type)).extract(0, 5).map(|c| c.signature)])
-  /// Local: validate(source) checks a document. validate_request(request) also checks variable values. Both return errors or [].
-  /// Request: #{query: source, variables: #{id: "1"}, operationName: "Film"}. Supply operationName for multiple operations.
-  /// Batch independent discovery in one script, e.g. [get_fields(get_type("User")).map(|f| f.signature), get_input_fields(get_type("Filter")).map(|f| f.signature), get_values(get_type("Status")).map(|v| v.value), get_implementations(get_type("Node")).map(|t| t.name)].
-  /// Opportunistically validate a draft operation locally in the same script result with validate(source) or validate_request(request); [] means no errors, not data.
-  /// Reuse returned evidence and call again only to resolve a specific gap.
-  /// Live: execute_operation(request) validates and sends the request to the configured endpoint. See search for availability.
-  /// Fresh scope; {result, logs} or {error, logs} up to 32 KiB. Prefer text_only:true to avoid duplicate JSON. Use search for the full API.
+  /// Run Rhai against the loaded schema. Return JSON values, not raw GraphQL nodes. Each call has a fresh scope.
+  /// If you have the operation, skip discovery. Check it locally with validate(source) or validate_request(#{query: source, variables: #{id: "1"}}). Both return errors or [].
+  /// When requested and enabled, execute_operation(request) validates before sending. Run mutations only on explicit request.
+  /// For ranked matches, pass the question and likely schema terms in one string. search_schema returns an array:
+  /// search_schema("film characters", #{kinds: ["field"], limit: 5}).map(|f| [f.coordinate, f.signature])
+  /// To see related fields and root paths together, use slice_schema("film characters and their homeworlds"). The SDL excerpt may be incomplete. Validate against the full schema.
+  /// describe_type("User", #{limit: 5}).fields returns signature strings. The limit is 1 to 50. Each field f in get_fields("User") has f.signature, f.arguments and f.type.named_type.
+  /// For paths, use find_paths(get_root_types().query, "User").
+  /// Combine related lookups in one script. For example, inspect matching root fields and their return types:
+  /// get_root_fields_by_pattern("trip").query.extract(0, 5).map(|f| [f.signature, get_fields(f.type.named_type).extract(0, 5).map(|c| c.signature)])
+  /// The result and logs share a 32 KiB limit. Set text_only: true to avoid duplicate JSON. Call search for the Rhai reference and execution mode.
   #[tool]
   async fn execute(&self, Parameters(request): Parameters<ExecuteRequest>) -> Result<CallToolResult, ErrorData> {
     let (reply, response) = oneshot::channel();
