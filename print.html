@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-cffc56ab.js";
+            window.path_to_searchindex_js = "searchindex-e624e521.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-1f2d5a1c.js"></script>
@@ -657,7 +657,7 @@ Content-Type: application/json
 })
 </code></pre>
 <h2 id="schema-slices"><a class="header" href="#schema-slices">Schema slices</a></h2>
-<p>Start with <code>slice_schema</code> when you need related fields and the paths that connect them to an operation root. It returns a string of GraphQL schema definition language (SDL), not a query or data.</p>
+<p>Schema slicing is optional. If you already know the operation, you can validate it directly. Use <code>slice_schema</code> when you need related fields and their paths from an operation root together. It returns a string of GraphQL schema definition language (SDL), not a query or data.</p>
 <pre><code class="language-rhai">slice_schema("film characters and their homeworlds")
 </code></pre>
 <p>When a question spans separate parts of the schema, pass one phrase per part: MockQL ranks each phrase separately and takes matches from each in turn.</p>
@@ -712,6 +712,7 @@ hits.map(|hit| [hit.coordinate, hit.definition.type.named_type])
 <p>Aliases: <code>type</code> maps to <code>object</code>, and <code>enumValue</code> maps to <code>enum_value</code>.</p>
 <h2 id="return-types"><a class="header" href="#return-types">Return types</a></h2>
 <p><code>type.text</code> preserves list and non-null markers. <code>type.named_type</code> strips them. For <code>FilmCharactersConnection.characters</code>, the two values are <code>[Person]</code> and <code>Person</code>.</p>
+<p>Rhai also accepts <code>type.signature</code> for <code>type.text</code> and <code>.args</code> for <code>.arguments</code>. The getters <code>named_type</code>, <code>is_list</code>, <code>is_non_null</code>, <code>type_kind</code>, <code>is_required</code>, <code>has_default_value</code>, <code>default_value</code> and <code>deprecation_reason</code> also accept camelCase, for example <code>field.type.namedType</code>. These aliases apply only to native getters. Map keys, JSON output and the <code>search</code> reference keep their original names.</p>
 <pre><code class="language-rhai">let field = get_field(get_type("FilmCharactersConnection"), "characters");
 describe_type(field.type.named_type, #{limit: 5}).fields
 </code></pre>
