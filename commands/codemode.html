@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-e624e521.js";
+            window.path_to_searchindex_js = "../searchindex-6789f664.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-1f2d5a1c.js"></script>
@@ -183,7 +183,7 @@
                         <h1 id="build-a-graphql-query-with-code-mode"><a class="header" href="#build-a-graphql-query-with-code-mode">Build a GraphQL query with Code Mode</a></h1>
 <p>Build a query that lists the characters in <em>A New Hope</em> and each character’s homeworld. Use the public <a href="https://swapi-graphql.netlify.app/">Star Wars API</a> (SWAPI). You don’t need a schema file or an API token.</p>
 <h2 id="connect-an-mcp-client"><a class="header" href="#connect-an-mcp-client">Connect an MCP client</a></h2>
-<p>Add this server to your MCP client. The client starts <code>mockql codemode</code>, which reads the SWAPI schema once at startup.</p>
+<p>Add this server to your MCP client. The client starts <code>mockql codemode</code>, which reads the SWAPI schema on the first tool call and keeps it until the server exits.</p>
 <pre><code class="language-json">{
 	"mcpServers": {
 		"mockql": {

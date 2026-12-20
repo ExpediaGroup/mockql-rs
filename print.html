@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e624e521.js";
+            window.path_to_searchindex_js = "searchindex-6789f664.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-1f2d5a1c.js"></script>
@@ -419,7 +419,7 @@ This is ideal for interactive demos or manual testing with tools like GraphiQL, 
 <h1 id="build-a-graphql-query-with-code-mode"><a class="header" href="#build-a-graphql-query-with-code-mode">Build a GraphQL query with Code Mode</a></h1>
 <p>Build a query that lists the characters in <em>A New Hope</em> and each character’s homeworld. Use the public <a href="https://swapi-graphql.netlify.app/">Star Wars API</a> (SWAPI). You don’t need a schema file or an API token.</p>
 <h2 id="connect-an-mcp-client"><a class="header" href="#connect-an-mcp-client">Connect an MCP client</a></h2>
-<p>Add this server to your MCP client. The client starts <code>mockql codemode</code>, which reads the SWAPI schema once at startup.</p>
+<p>Add this server to your MCP client. The client starts <code>mockql codemode</code>, which reads the SWAPI schema on the first tool call and keeps it until the server exits.</p>
 <pre><code class="language-json">{
 	"mcpServers": {
 		"mockql": {
@@ -613,7 +613,7 @@ Content-Type: application/json
 <p>For the full working specification, see the repository source docs at <a href="https://github.com/ExpediaGroup/mockql-rs/blob/main/docs/mock-specification.md"><code>docs/mock-specification.md</code></a>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="code-mode-reference"><a class="header" href="#code-mode-reference">Code Mode reference</a></h1>
-<p><code>mockql codemode</code> starts an MCP server over standard input and output. The server loads the schema once at startup. The examples use the <a href="#connect-an-mcp-client">Star Wars API</a>.</p>
+<p><code>mockql codemode</code> starts an MCP server over standard input and output. The server loads the schema on the first tool call and reuses it until it exits. If loading fails, the call returns the error and the next call tries again. The examples use the <a href="#connect-an-mcp-client">Star Wars API</a>.</p>
 <pre><code class="language-bash">mockql codemode --graphql-url https://swapi-graphql.netlify.app/graphql
 </code></pre>
 <h2 id="code-mode-skill"><a class="header" href="#code-mode-skill">Code Mode skill</a></h2>

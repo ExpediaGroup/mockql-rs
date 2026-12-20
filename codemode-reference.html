@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e624e521.js";
+            window.path_to_searchindex_js = "searchindex-6789f664.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-1f2d5a1c.js"></script>
@@ -181,7 +181,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="code-mode-reference"><a class="header" href="#code-mode-reference">Code Mode reference</a></h1>
-<p><code>mockql codemode</code> starts an MCP server over standard input and output. The server loads the schema once at startup. The examples use the <a href="commands/codemode.html#connect-an-mcp-client">Star Wars API</a>.</p>
+<p><code>mockql codemode</code> starts an MCP server over standard input and output. The server loads the schema on the first tool call and reuses it until it exits. If loading fails, the call returns the error and the next call tries again. The examples use the <a href="commands/codemode.html#connect-an-mcp-client">Star Wars API</a>.</p>
 <pre><code class="language-bash">mockql codemode --graphql-url https://swapi-graphql.netlify.app/graphql
 </code></pre>
 <h2 id="code-mode-skill"><a class="header" href="#code-mode-skill">Code Mode skill</a></h2>
