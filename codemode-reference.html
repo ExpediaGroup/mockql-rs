@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-49b8e698.js";
+            window.path_to_searchindex_js = "searchindex-cffc56ab.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-1f2d5a1c.js"></script>
@@ -212,20 +212,40 @@
 }
 </code></pre>
 <p>To inspect all three roots, map the result directly. Matches appear in query, mutation, then subscription order. <code>operation</code> distinguishes roots even when fields share a name, <code>coordinate</code> uses the schema’s actual root type, and <code>definition</code> provides the full field definition.</p>
-<p><code>get_fields</code> accepts either an exact type name or a type from <code>get_type</code>. This script returns each signature and the first five fields on its return type.</p>
+<p><code>get_fields</code> accepts either an exact type name or a type from <code>get_type</code>. <code>get_fields_by_pattern</code> accepts the same receivers, plus one case-insensitive substring or an array of 1 to 50 substrings (OR). It returns native <code>FieldDefinition</code> values in declaration order without capping result fields, or <code>[]</code> for other kinds. Use it when you know the owner type but not the field name.</p>
+<pre><code class="language-rhai">get_fields_by_pattern("Film", ["title", "director"]).map(|f| f.signature)
+</code></pre>
+<p><code>describe_type</code> summarizes one exact type as a JSON-ready map with <code>name</code>, <code>kind</code>, <code>total</code> (number of matches in the main member list before <code>limit</code>), and <code>truncated</code> (true if any list was cut). It adds <code>fields</code> and <code>interfaces</code> for objects and interfaces, <code>possible_types</code> for interfaces and unions, <code>input_fields</code>, <code>required_fields</code>, and <code>is_one_of</code> for input objects, and <code>values</code> for enums. Scalars have only the common keys.</p>
+<p>Options: <code>pattern</code> filters member names case-insensitively without filtering <code>interfaces</code> or <code>possible_types</code>; <code>limit</code> is an integer from 1 to 50, default 20; <code>include_deprecated: true</code> keeps deprecated members, default <code>false</code>.</p>
 <pre><code class="language-rhai">get_root_fields_by_pattern("film").map(|f| #{
 	operation: f.operation,
 	coordinate: f.coordinate,
 	field: f.signature,
-	children: get_fields(f.type.named_type).extract(0, 5).map(|c| c.signature)
+	children: describe_type(f.type.named_type, #{limit: 5}).fields
 })
 </code></pre>
+<h2 id="schema-slices"><a class="header" href="#schema-slices">Schema slices</a></h2>
+<p>Start with <code>slice_schema</code> when you need related fields and the paths that connect them to an operation root. It returns a string of GraphQL schema definition language (SDL), not a query or data.</p>
+<pre><code class="language-rhai">slice_schema("film characters and their homeworlds")
+</code></pre>
+<p>When a question spans separate parts of the schema, pass one phrase per part: MockQL ranks each phrase separately and takes matches from each in turn.</p>
+<pre><code class="language-rhai">slice_schema(["film characters", "person homeworld"], #{max_bytes: 6000})
+</code></pre>
+<p>Pass one nonblank phrase or an array of 1–4 such phrases, each at most 500 UTF-8 bytes. MockQL interleaves ranked field matches, connects reachable fields to the root and adds nearby fields as space permits.</p>
+<ul>
+<li><code>operation</code> selects the schema’s <code>query</code> (default), <code>mutation</code> or <code>subscription</code> root. An unavailable root is an error. This only inspects the schema; it never runs an operation.</li>
+<li><code>max_bytes</code> limits the SDL string to 1–16,000 UTF-8 bytes (default 10,000), not tokens. If no reachable match is found or no excerpt fits, the result is <code>""</code>.</li>
+</ul>
+<p>Treat the slice as a guide, not a standalone schema. It can omit fields, including optional input fields, or show only a type name (for example, for a large enum). Use <code>get_type</code> for a full definition and <code>validate</code> to check a draft against the full schema.</p>
 <h2 id="schema-search"><a class="header" href="#schema-search">Schema search</a></h2>
-<p>The first <code>search_schema</code> call builds a Tantivy index in memory. The index covers names, descriptions, and related schema terms. Later calls in the same session reuse it.</p>
+<p>The first <code>search_schema</code> or <code>slice_schema</code> call builds a shared Tantivy index in memory. The index covers names, descriptions, and related schema terms. Later calls in the same session reuse it.</p>
 <pre><code class="language-rhai">search_schema("film characters", #{kinds: ["field"], limit: 5})
 </code></pre>
 <p>For one multiword question, filter to <code>field</code> alone or to <code>object</code>, <code>interface</code>, or both. MockQL starts with BM25 matches and follows one step through declared return types, looking through Relay connections to their nodes. Related fields can appear without matching the question directly. A highly ranked parent can crowd out direct matches. With a limit of at least 10, the first ten field results retain the top two lexical field matches when available.</p>
 <p>Identifiers, coordinates, unfiltered searches and other kind combinations use lexical search. Both paths run locally without embeddings or a model call.</p>
+<p>Add <code>on</code> to search only output fields declared directly by one exact, case-sensitive object or interface type. MockQL filters by owner before ranking and applying <code>limit</code>, and uses lexical BM25 ranking without following return types. With <code>on</code>, omit <code>kinds</code> or pass <code>kinds: ["field"]</code>; other kinds are an error.</p>
+<pre><code class="language-rhai">search_schema("title", #{on: "Film", limit: 3}).map(|hit| hit.coordinate)
+</code></pre>
 <p>The graph ranking heuristics were developed on the GraphQL AI working group’s public retrieval prompts, not a held-out evaluation. Those prompts exercise field-only and combined object/interface searches; single-kind type filters are covered by unit tests. English stemming can treat words such as <code>listing</code> as common words in a question.</p>
 <div class="table-wrapper">
 <table>
@@ -236,6 +256,7 @@
 <tr><td>Query</td><td>One nonblank string of up to 500 UTF-8 bytes. Append likely schema terms to the question in the same string.</td></tr>
 <tr><td><code>limit</code></td><td>An integer from 1 to 50. The default is 10.</td></tr>
 <tr><td><code>kinds</code></td><td>A nonempty array of kinds. MockQL filters results before applying the limit. The default includes all kinds.</td></tr>
+<tr><td><code>on</code></td><td>An exact object or interface type name. Returns only that type’s output fields, implies field-only results, and filters before the limit.</td></tr>
 </tbody>
 </table>
 </div>
@@ -260,8 +281,7 @@ hits.map(|hit| [hit.coordinate, hit.definition.type.named_type])
 <h2 id="return-types"><a class="header" href="#return-types">Return types</a></h2>
 <p><code>type.text</code> preserves list and non-null markers. <code>type.named_type</code> strips them. For <code>FilmCharactersConnection.characters</code>, the two values are <code>[Person]</code> and <code>Person</code>.</p>
 <pre><code class="language-rhai">let field = get_field(get_type("FilmCharactersConnection"), "characters");
-let person = get_type(field.type.named_type);
-get_fields(person).extract(0, 5).map(|f| #{ name: f.name, type: f.type.text })
+describe_type(field.type.named_type, #{limit: 5}).fields
 </code></pre>
 <p><code>get_implementations</code> (alias <code>get_possible_types</code>) lists the possible concrete types for both interfaces and unions:</p>
 <pre><code class="language-rhai">get_implementations(get_type("Node")).map(|t| t.name)
@@ -271,7 +291,7 @@ get_fields(person).extract(0, 5).map(|f| #{ name: f.name, type: f.type.text })
 <pre><code class="language-rhai">let root = get_root_types().query;
 shortest_path(root, "Film")  // ["film"]
 </code></pre>
-<p><code>shortest_path</code> returns the path with the fewest fields. For ties, it prefers fewer type conditions such as <code>... on Person</code>. The path omits field arguments.</p>
+<p><code>shortest_path</code> returns the path with the fewest fields. For ties, it prefers fewer type conditions such as <code>... on Person</code>. The path omits field arguments; use <code>follow_fields</code> or <code>find_paths</code> for signatures, types, and required arguments.</p>
 <p>An interface or union counts as a match if it shares a possible object type with the current selection.</p>
 <div class="table-wrapper">
 <table>
@@ -285,8 +305,57 @@ shortest_path(root, "Film")  // ["film"]
 </tbody>
 </table>
 </div>
-<p><code>get_references</code> lists only direct references. It groups them by <code>fields</code>, <code>arguments</code>, <code>input_fields</code>, and <code>directive_arguments</code>. A field that returns <code>[Person]</code> counts as a reference to <code>Person</code>.</p>
+<p><code>follow_fields(from, steps)</code> validates one output path from an exact type name. Each step is a field name or a type condition such as <code>"... on Person"</code>; a condition refines the current object, interface, or union to an overlapping type. Paths allow at most 16 steps; unknown types or fields, impossible refinements, and aliases raise an error. It returns a field path map:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Key</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>from</code>, <code>to</code></td><td>Starting and ending type names.</td></tr>
+<tr><td><code>depth</code></td><td>Number of field steps; type conditions do not increase it.</td></tr>
+<tr><td><code>steps</code></td><td>Field and type condition steps in order.</td></tr>
+<tr><td><code>required_arguments</code></td><td>Required arguments (non-null without defaults) of fields on the path, each <code>#{coordinate, type}</code>, for example hypothetical <code>#{coordinate: "Catalog.product(sku:)", type: "String!"}</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>A field step contains <code>coordinate</code>, <code>name</code>, <code>signature</code>, <code>type</code>, and <code>named_type</code>. A type condition step contains <code>type_condition</code>. <code>type</code> preserves list and non-null markers; <code>named_type</code> strips them.</p>
+<pre><code class="language-rhai">let root = get_root_types().query;
+follow_fields(root, ["film", "characterConnection", "characters", "homeworld"])
+</code></pre>
+<p><code>find_paths(from, to, options)</code> returns an array of simple field path maps with the same signatures and required arguments as <code>follow_fields</code>. Results are ordered by fewest total path steps, then fewer type conditions, with deterministic ties. <code>to</code> is a named output type or an exact <code>Type.field</code> coordinate; a field target ends the path at that field. The same type returns one path with <code>depth: 0</code>; no route within <code>max_depth</code> returns <code>[]</code>. If the search exhausts its bounded traversal budget before reaching <code>limit</code>, <code>find_paths</code> raises an error; narrow <code>max_depth</code>, <code>avoid_fields</code>, or the endpoints.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>limit</code></td><td>An integer from 1 to 10. The default is 3.</td></tr>
+<tr><td><code>max_depth</code></td><td>An integer from 1 to 6. The default is 4. Counts only field steps; type conditions do not count.</td></tr>
+<tr><td><code>avoid_fields</code></td><td>An array of up to 64 exact <code>Type.field</code> coordinates to skip.</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-rhai">let root = get_root_types().query;
+find_paths(root, "Person", #{limit: 3, max_depth: 4, avoid_fields: ["Film.planetConnection"]})
+</code></pre>
+<p><code>get_references</code> lists only direct references. It groups them by <code>fields</code>, <code>arguments</code>, <code>input_fields</code>, and <code>directive_arguments</code>. Each entry is a coordinate string. A field that returns <code>[Person]</code> counts as a reference to <code>Person</code>.</p>
 <pre><code class="language-rhai">get_references("Person").fields.extract(0, 5)
+</code></pre>
+<p><code>find_references(name, options)</code> returns direct uses as native <code>Reference</code> entries sorted by coordinate in <code>#{total, truncated, items}</code>, unlike ranked <code>SearchResult</code> results from <code>search_schema</code>. <code>total</code> counts matches after filtering, and <code>truncated</code> is true when <code>limit</code> cuts them. Each entry exposes <code>.coordinate</code>, <code>.kind</code>, <code>.signature</code>, and native <code>.definition</code>; JSON uses the same compact <code>coordinate</code>, <code>kind</code>, and <code>signature</code> keys.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>pattern</code></td><td>Case-insensitive substring of the reference coordinate.</td></tr>
+<tr><td><code>kinds</code></td><td>Nonempty subset of <code>field</code>, <code>argument</code>, <code>input_field</code>, <code>directive_argument</code>.</td></tr>
+<tr><td><code>limit</code></td><td>An integer from 1 to 50. The default is 20.</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-rhai">find_references("Person", #{kinds: ["field"], pattern: "characters", limit: 5}).items
 </code></pre>
 <p><code>resolve_schema_coordinate</code> looks up a definition by its exact location in the schema, such as <code>Root.film(filmID:)</code>. The lookup skips the search index. Invalid or unknown coordinates raise an error.</p>
 <p>The function accepts coordinates for types, fields, arguments, input fields, enum values, directives, and directive arguments.</p>
@@ -427,7 +496,7 @@ fields
 <h2 id="results-and-limits"><a class="header" href="#results-and-limits">Results and limits</a></h2>
 <p><code>execute</code> accepts JSON-compatible results such as <code>f.name</code> or <code>f.signature</code>, not raw GraphQL nodes. If a script fails, <code>execute</code> sets <code>isError</code> to <code>true</code> and returns the error and logs. The session stays open.</p>
 <pre><code class="language-rhai">print("First five fields");
-get_fields(get_type("Film")).extract(0, 5).map(|f| f.signature)
+describe_type("Film", #{limit: 5}).fields
 </code></pre>
 <p>Scripts cannot import files or choose a network destination. <code>--timeout</code> applies to introspection and live requests. Live requests also share the script’s five-second deadline. <code>search</code> shows the active script limits.</p>
 <div class="table-wrapper">
