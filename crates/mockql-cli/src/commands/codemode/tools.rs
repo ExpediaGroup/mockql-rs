@@ -15,10 +15,10 @@
 //! MCP tools for inspecting a GraphQL schema with Rhai.
 
 use super::server::Server;
-use mockql_core::codemode::Execution;
+use mockql_core::codemode::ScriptOutput;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::model::{CallToolResult, ToolAnnotations};
+use rmcp::model::{CallToolResult, ContentBlock, ToolAnnotations};
 use rmcp::{ErrorData, tool};
 use serde_json::json;
 use tokio::sync::oneshot;
@@ -36,18 +36,18 @@ struct ExecuteRequest {
 }
 
 impl Server {
-  pub(super) fn tools(execution: &Execution) -> (ToolRouter<Self>, &'static str) {
+  pub(super) fn tools((live, mutations): (bool, bool)) -> (ToolRouter<Self>, &'static str) {
     let hints = ToolAnnotations::default();
-    let (mode, hints) = match execution {
-      Execution::Offline => (
+    let (mode, hints) = match (live, mutations) {
+      (false, _) => (
         "offline (live operations require --graphql-url)",
         hints.open_world(false).read_only(true),
       ),
-      Execution::Queries(_) => (
+      (true, false) => (
         "live queries only (mutations require --allow-mutations)",
         hints.open_world(true).read_only(true),
       ),
-      Execution::QueriesAndMutations(_) => ("live queries and mutations", hints.open_world(true).read_only(false)),
+      (true, true) => ("live queries and mutations", hints.open_world(true).read_only(false)),
     };
     let router = ToolRouter::new()
       .with_route((Self::search_tool_attr(), Self::search))
@@ -57,8 +57,20 @@ impl Server {
 
   /// Get root field and type counts plus the Rhai reference for `execute`.
   #[tool(annotations(read_only_hint = true, open_world_hint = false))]
-  fn search(&self) -> String {
-    self.reference.clone()
+  async fn search(&self) -> Result<CallToolResult, ErrorData> {
+    let output = self.run(None).await?;
+    Ok(match output.result {
+      Ok(reference) => CallToolResult::success(vec![ContentBlock::text(reference.as_str().unwrap_or_default())]),
+      Err(error) => CallToolResult::error(vec![ContentBlock::text(error)]),
+    })
+  }
+
+  /// Send a script, or `None` for the reference, to the worker that owns the schema.
+  async fn run(&self, code: Option<String>) -> Result<ScriptOutput, ErrorData> {
+    let (reply, response) = oneshot::channel();
+    let closed = || ErrorData::internal_error("Code mode worker stopped", None);
+    self.scripts.send((code, reply)).await.map_err(|_| closed())?;
+    response.await.map_err(|_| closed())
   }
 
   /// Run Rhai against the loaded schema. Return JSON values, not raw GraphQL nodes. Each call has a fresh scope.
@@ -74,10 +86,7 @@ impl Server {
   /// The result and logs share a 32 KiB limit. Set text_only: true to avoid duplicate JSON. Call search for the Rhai reference and execution mode.
   #[tool]
   async fn execute(&self, Parameters(request): Parameters<ExecuteRequest>) -> Result<CallToolResult, ErrorData> {
-    let (reply, response) = oneshot::channel();
-    let closed = || ErrorData::internal_error("Code mode worker stopped", None);
-    self.scripts.send((request.code, reply)).await.map_err(|_| closed())?;
-    let output = response.await.map_err(|_| closed())?;
+    let output = self.run(Some(request.code)).await?;
     let mut response = match output.result {
       Ok(result) => CallToolResult::structured(json!({"result": result, "logs": output.logs})),
       Err(error) => CallToolResult::structured_error(json!({"error": error, "logs": output.logs})),

@@ -51,11 +51,16 @@ pub(in crate::commands) struct Endpoint {
 }
 
 impl SchemaSource {
-  pub(in crate::commands) async fn load(self) -> Result<(Valid<Schema>, Option<Endpoint>), CliError> {
-    if let Some(path) = self.schema {
-      return Ok((load_schema_from_file(&path)?, None));
+  /// True when schema and live operations come from `--graphql-url`.
+  pub(in crate::commands) fn is_live(&self) -> bool {
+    self.graphql_url.is_some()
+  }
+
+  pub(in crate::commands) async fn load(&self) -> Result<(Valid<Schema>, Option<Endpoint>), CliError> {
+    if let Some(path) = &self.schema {
+      return Ok((load_schema_from_file(path)?, None));
     }
-    let url = self.graphql_url.ok_or(SchemaLoadError::MissingGraphQLUrl)?;
+    let url = self.graphql_url.clone().ok_or(SchemaLoadError::MissingGraphQLUrl)?;
     let client = Client::builder()
       .timeout(self.timeout)
       .build()
@@ -66,7 +71,7 @@ impl SchemaSource {
       Some(Endpoint {
         client,
         url,
-        headers: self.headers,
+        headers: self.headers.clone(),
       }),
     ))
   }

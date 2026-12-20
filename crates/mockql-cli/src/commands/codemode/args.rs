@@ -30,7 +30,12 @@ pub(crate) struct CodeModeArgs {
 }
 
 impl CodeModeArgs {
-  pub(super) async fn load(self) -> Result<(Valid<Schema>, Execution), CliError> {
+  /// Whether live queries and mutations are enabled, known without loading the schema.
+  pub(super) fn execution_flags(&self) -> (bool, bool) {
+    (self.source.is_live(), self.allow_mutations)
+  }
+
+  pub(super) async fn load(&self) -> Result<(Valid<Schema>, Execution), CliError> {
     let (schema, endpoint) = self.source.load().await?;
     let execution = match endpoint {
       None => Execution::Offline,

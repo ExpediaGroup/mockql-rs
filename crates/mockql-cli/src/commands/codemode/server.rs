@@ -17,6 +17,7 @@
 use super::{CodeModeArgs, skill};
 use crate::CliError;
 use apollo_compiler::ast::OperationType;
+use apollo_compiler::{Schema, validation::Valid};
 use mockql_core::codemode::{self, ScriptOutput, ScriptRuntime};
 use rmcp::handler::server::common::reject_cursor;
 use rmcp::handler::server::router::tool::ToolRouter;
@@ -26,11 +27,13 @@ use rmcp::model::{
 };
 use rmcp::service::{QuitReason, RequestContext};
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt, tool_handler};
+use serde_json::Value;
+use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 
 pub(super) struct Server {
-  pub(super) scripts: mpsc::Sender<(String, oneshot::Sender<ScriptOutput>)>,
-  pub(super) reference: String,
+  /// `None` asks for the reference text instead of running a script.
+  pub(super) scripts: mpsc::Sender<(Option<String>, oneshot::Sender<ScriptOutput>)>,
   tool_router: ToolRouter<Self>,
   skill: Skill,
 }
@@ -89,35 +92,50 @@ impl ServerHandler for Server {
 }
 
 pub(crate) async fn exec_codemode(args: CodeModeArgs) -> Result<(), CliError> {
-  let (schema, execution) = args.load().await?;
-  let (tool_router, mode) = Server::tools(&execution);
+  let (tool_router, mode) = Server::tools(args.execution_flags());
   let (scripts, mut requests) = mpsc::channel(1);
-  let count = |kind| {
-    schema
-      .root_operation(kind)
-      .and_then(|name| schema.get_object(name))
-      .map_or(0, |t| t.fields.len())
-  };
   let server = Server {
     scripts,
     tool_router,
     skill: skill::manifest()?,
-    reference: format!(
-      "Loaded schema: {} query, {} mutation, {} subscription fields; {} types including introspection. Execution: {mode}.\n{}",
-      count(OperationType::Query),
-      count(OperationType::Mutation),
-      count(OperationType::Subscription),
-      schema.types.len(),
-      codemode::reference()
-    ),
   };
-  // One blocking worker owns the non-Send Rhai engine and reuses its schema registrations.
+  // One blocking worker owns the non-Send Rhai engine. It loads the schema on the first tool call and
+  // keeps it for the life of the process. A failed load is not cached, so the next call retries.
   tokio::task::spawn_blocking(move || {
-    let mut runtime = ScriptRuntime::with_execution(schema, execution);
+    let handle = Handle::current();
+    let mut loaded = None;
     while let Some((code, reply)) = requests.blocking_recv() {
-      if !reply.is_closed() {
-        let _ = reply.send(runtime.execute(&code));
+      if reply.is_closed() {
+        continue;
       }
+      if loaded.is_none() {
+        match handle.block_on(args.load()) {
+          Ok((schema, execution)) => {
+            loaded = Some((
+              reference(&schema, mode),
+              ScriptRuntime::with_execution(schema, execution),
+            ))
+          }
+          Err(err) => {
+            let _ = reply.send(ScriptOutput {
+              result: Err(format!("Schema load failed: {err}")),
+              logs: Vec::new(),
+            });
+            continue;
+          }
+        }
+      }
+      let Some((reference, runtime)) = loaded.as_mut() else {
+        continue;
+      };
+      let output = match code {
+        Some(code) => runtime.execute(&code),
+        None => ScriptOutput {
+          result: Ok(Value::String(reference.clone())),
+          logs: Vec::new(),
+        },
+      };
+      let _ = reply.send(output);
     }
   });
   let service = server
@@ -128,4 +146,21 @@ pub(crate) async fn exec_codemode(args: CodeModeArgs) -> Result<(), CliError> {
     Err(err) | Ok(QuitReason::JoinError(err)) => Err(CliError::Message(format!("MCP server failed: {err}"))),
     Ok(_) => Ok(()),
   }
+}
+
+fn reference(schema: &Valid<Schema>, mode: &str) -> String {
+  let count = |kind| {
+    schema
+      .root_operation(kind)
+      .and_then(|name| schema.get_object(name))
+      .map_or(0, |t| t.fields.len())
+  };
+  format!(
+    "Loaded schema: {} query, {} mutation, {} subscription fields; {} types including introspection. Execution: {mode}.\n{}",
+    count(OperationType::Query),
+    count(OperationType::Mutation),
+    count(OperationType::Subscription),
+    schema.types.len(),
+    codemode::reference()
+  )
 }
