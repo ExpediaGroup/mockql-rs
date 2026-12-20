@@ -37,6 +37,7 @@ mod print_ast;
 mod resolve_schema_coordinate;
 mod search_schema;
 mod shortest_path;
+mod slice_schema;
 mod utilities;
 mod validate;
 mod validate_request;
@@ -75,8 +76,11 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, context:
   parse::register(module, schema);
   print_ast::register(module);
   resolve_schema_coordinate::register(module, schema);
-  search_schema::register(module, schema);
-  shortest_path::register(module, schema, implementers);
+  // search_schema and slice_schema share one lazy index build per schema.
+  let index = search_schema::SharedIndex::default();
+  search_schema::register(module, schema, Rc::clone(&index));
+  shortest_path::register(module, schema, Rc::clone(&implementers));
+  slice_schema::register(module, schema, index, implementers);
   utilities::register(module);
   validate::register(module, schema);
   validate_request::register(module, schema);

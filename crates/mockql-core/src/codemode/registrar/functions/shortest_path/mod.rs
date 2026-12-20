@@ -14,6 +14,8 @@
 
 mod definition;
 
+pub(super) use definition::{Parents, predecessors};
+
 use apollo_compiler::Schema;
 use apollo_compiler::validation::Valid;
 use rhai::{FuncRegistration, Module};

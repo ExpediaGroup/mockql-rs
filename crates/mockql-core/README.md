@@ -15,7 +15,7 @@ Enable the `code-mode` feature to inspect a validated schema without `MockServic
 The [Code Mode glossary](../mockql-cli/src/commands/codemode/GLOSSARY.md) distinguishes schema coordinates, definitions, and search results.
 Create one `ScriptRuntime` per schema and call `execute` for each script.
 The [Rhai sandbox](src/codemode/tools/execute/mod.rs) resets variables, logs and execution limits on every call.
-The first [`search_schema` call](../../mdbook/src/codemode-reference.md#schema-search) builds a local Tantivy index of GraphQL coordinates. The engine reuses that index across scripts.
+[`search_schema`](../../mdbook/src/codemode-reference.md#schema-search) and [`slice_schema`](../../mdbook/src/codemode-reference.md#schema-slices) share one local Tantivy index of GraphQL coordinates. The engine builds it on first use and reuses it across scripts.
 
 The [registrar](src/codemode/registrar/mod.rs) builds the Rhai module.
 

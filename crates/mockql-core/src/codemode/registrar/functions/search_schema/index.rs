@@ -16,6 +16,7 @@
 
 mod graph;
 
+use super::super::shortest_path::Parents;
 use super::coordinates::{self, Candidate};
 use super::request::SearchRequest;
 use apollo_compiler::collections::IndexSet;
@@ -31,7 +32,8 @@ use tantivy::{Order, Searcher, TantivyError, Term, doc};
 const WRITER_MEMORY_BYTES: usize = 16_000_000;
 const ID_FIELD: &str = "id";
 
-pub(super) struct SearchIndex {
+// Named by `SharedIndex`; fields and methods stay private to `search_schema`.
+pub(in super::super) struct SearchIndex {
   schema: Rc<Valid<Schema>>,
   graph: OnceCell<graph::Graph>,
   searcher: Searcher,
@@ -112,12 +114,42 @@ impl SearchIndex {
     Ok(ids.into_iter().map(|id| self.candidates[id].clone()).collect())
   }
 
+  pub(super) fn slice_fields(&self, request: &SearchRequest, owners: &Parents<'_>) -> tantivy::Result<Vec<Candidate>> {
+    let mut hits = self.search(request)?;
+    let capped = hits.len() == request.limit;
+    hits.retain(|hit| {
+      hit
+        .coordinate
+        .split_once('.')
+        .is_some_and(|(owner, _)| owners.contains_key(owner))
+    });
+    // Common names can fill the global top 50 with fields from a different operation root.
+    if capped && hits.len() < request.limit {
+      let query = self.phrase_query(&request.query, &request.kinds, None)?;
+      let allowed = TermSetQuery::new(owners.keys().map(|owner| Term::from_field_text(self.owner, owner)));
+      let scoped = BooleanQuery::intersection(vec![Box::new(query), Box::new(allowed)]);
+      for id in self.top(scoped, request.limit)? {
+        let candidate = &self.candidates[id];
+        if !hits.iter().any(|hit| hit.coordinate == candidate.coordinate) {
+          hits.push(candidate.clone());
+          if hits.len() == request.limit {
+            break;
+          }
+        }
+      }
+    }
+    Ok(hits)
+  }
+
   fn lexical(&self, phrase: &str, kinds: &[&str], owner: Option<&str>, limit: usize) -> tantivy::Result<Vec<usize>> {
+    self.top(self.phrase_query(phrase, kinds, owner)?, limit)
+  }
+
+  fn top(&self, query: BooleanQuery, limit: usize) -> tantivy::Result<Vec<usize>> {
     let top = TopDocs::with_limit(limit).order_by((
       (SortBySimilarityScore, Order::Desc),
       (SortByStaticFastValue::<u64>::for_field(ID_FIELD), Order::Asc),
     ));
-    let query = self.phrase_query(phrase, kinds, owner)?;
     self
       .searcher
       .search(&query, &top)?

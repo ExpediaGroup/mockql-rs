@@ -59,9 +59,30 @@ get_root_fields_by_pattern("film").map(|f| #{
 })
 ```
 
+## Schema slices
+
+Start with `slice_schema` when you need related fields and the paths that connect them to an operation root. It returns a string of GraphQL schema definition language (SDL), not a query or data.
+
+```rhai
+slice_schema("film characters and their homeworlds")
+```
+
+When a question spans separate parts of the schema, pass one phrase per part: MockQL ranks each phrase separately and takes matches from each in turn.
+
+```rhai
+slice_schema(["film characters", "person homeworld"], #{max_bytes: 6000})
+```
+
+Pass one nonblank phrase or an array of 1–4 such phrases, each at most 500 UTF-8 bytes. MockQL interleaves ranked field matches, connects reachable fields to the root and adds nearby fields as space permits.
+
+- `operation` selects the schema's `query` (default), `mutation` or `subscription` root. An unavailable root is an error. This only inspects the schema; it never runs an operation.
+- `max_bytes` limits the SDL string to 1–16,000 UTF-8 bytes (default 10,000), not tokens. If no reachable match is found or no excerpt fits, the result is `""`.
+
+Treat the slice as a guide, not a standalone schema. It can omit fields, including optional input fields, or show only a type name (for example, for a large enum). Use `get_type` for a full definition and `validate` to check a draft against the full schema.
+
 ## Schema search
 
-The first `search_schema` call builds a Tantivy index in memory. The index covers names, descriptions, and related schema terms. Later calls in the same session reuse it.
+The first `search_schema` or `slice_schema` call builds a shared Tantivy index in memory. The index covers names, descriptions, and related schema terms. Later calls in the same session reuse it.
 
 ```rhai
 search_schema("film characters", #{kinds: ["field"], limit: 5})

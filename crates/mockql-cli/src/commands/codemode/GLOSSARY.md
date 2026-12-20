@@ -61,6 +61,9 @@ A short form of a **definition**, such as `nodes: [Repository]`. A field signatu
 **Type summary**:
 A filtered, bounded view of a type, not its full **definition**; it may include only part of the type's fields or details.
 
+**Schema slice**:
+A size-limited excerpt of the schema showing relevant **field paths** from an operation root. An omitted field may still exist in the full schema.
+
 **Named type**:
 The underlying type without list or non-null markers. `RepositoryConnection.nodes` returns `[Repository]`, so its named type is `Repository`.
 
