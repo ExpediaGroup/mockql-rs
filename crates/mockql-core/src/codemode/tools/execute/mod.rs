@@ -137,10 +137,8 @@ fn function_hint(signature: &str) -> Option<&'static str> {
     ),
     "get_implementations" => Some("Pass a type, not its name: get_implementations(get_type(\"Node\")).map(|t| t.name)"),
     "get_possible_types" => Some("Pass a type, not its name: get_possible_types(get_type(\"Node\")).map(|t| t.name)"),
-    "get_values" => Some("Pass a type, not its name: get_values(get_type(\"Status\")).map(|v| v.value)"),
-    "get_input_fields" => {
-      Some("Pass a type, not its name: get_input_fields(get_type(\"Filter\")).map(|f| f.signature)")
-    }
+    "get_values" => Some("Pass a type or its exact name: get_values(\"Status\").map(|v| v.value)"),
+    "get_input_fields" => Some("Pass a type or its exact name: get_input_fields(\"Filter\").map(|f| f.signature)"),
     "get_enum_values" => {
       Some("get_enum_values is not registered; use get_values(get_type(\"Status\")).map(|v| v.value)")
     }

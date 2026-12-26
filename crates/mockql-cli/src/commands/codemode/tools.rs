@@ -74,16 +74,20 @@ impl Server {
   }
 
   /// Run Rhai against the loaded schema. Return JSON values, not raw GraphQL nodes. Each call has a fresh scope.
-  /// If you have the operation, skip discovery. Check it locally with validate(source) or validate_request(#{query: source, variables: #{id: "1"}}). Both return errors or [].
+  /// If you have the operation, skip discovery and validate it. Otherwise:
+  /// 1. Start with slice_schema and the whole question. It returns SDL with the relevant fields, their arguments and the root paths to them:
+  /// slice_schema("film characters and their homeworlds")
+  /// For separate topics, pass up to four phrases: slice_schema(["film characters", "planet climate"]).
+  /// 2. The slice may be incomplete. Look up only what is missing, several types per script:
+  /// [get_fields("User").map(|f| f.signature), get_input_fields("UserFilter").map(|f| f.signature), get_values("Role").map(|v| v.value)]
+  /// 3. Check the operation against the full schema before running it: validate(source) or validate_request(#{query: source, variables: #{id: "1"}}). Both return errors or [].
   /// When requested and enabled, execute_operation(request) validates before sending. Run mutations only on explicit request.
-  /// For ranked matches, pass the question and likely schema terms in one string. search_schema returns an array:
+  /// Other lookups:
+  /// For ranked matches, put the question and likely schema terms in one string. It returns an array:
   /// search_schema("film characters", #{kinds: ["field"], limit: 5}).map(|f| [f.coordinate, f.signature])
-  /// To see related fields and root paths together, use slice_schema("film characters and their homeworlds"). The SDL excerpt may be incomplete. Validate against the full schema.
+  /// find_paths(get_root_types().query, "User") lists paths to a type or field.
   /// describe_type("User", #{limit: 5}).fields returns signature strings. The limit is 1 to 50. Each field f in get_fields("User") has f.signature, f.arguments and f.type.named_type.
-  /// For paths, use find_paths(get_root_types().query, "User").
-  /// Combine related lookups in one script. For example, inspect matching root fields and their return types:
-  /// get_root_fields_by_pattern("trip").query.extract(0, 5).map(|f| [f.signature, get_fields(f.type.named_type).extract(0, 5).map(|c| c.signature)])
-  /// The result and logs share a 32 KiB limit. Set text_only: true to avoid duplicate JSON. Call search for the Rhai reference and execution mode.
+  /// The result and logs share a 32 KiB limit. Set text_only: true to avoid duplicate JSON. Call search only for the full Rhai reference and execution mode.
   #[tool]
   async fn execute(&self, Parameters(request): Parameters<ExecuteRequest>) -> Result<CallToolResult, ErrorData> {
     let output = self.run(Some(request.code)).await?;

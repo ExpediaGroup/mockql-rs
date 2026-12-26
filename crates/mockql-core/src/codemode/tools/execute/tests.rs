@@ -1239,14 +1239,14 @@ fn function_hints_map_string_arguments_and_guessed_names_to_real_functions() {
       r#"get_possible_types(get_type("Node")).map(|t| t.name)"#,
     ),
     (
-      r#"get_values("Status")"#,
-      "get_values(get_type(\"Status\")).map(|v| v.value)",
-      r#"get_values(get_type("Status")).map(|v| v.value)"#,
+      r#"get_values(5)"#,
+      "get_values(\"Status\").map(|v| v.value)",
+      r#"get_values("Status").map(|v| v.value)"#,
     ),
     (
-      r#"get_input_fields("Filter")"#,
-      "get_input_fields(get_type(\"Filter\")).map(|f| f.signature)",
-      r#"get_input_fields(get_type("Filter")).map(|f| f.signature)"#,
+      r#"get_input_fields(5)"#,
+      "get_input_fields(\"Filter\").map(|f| f.signature)",
+      r#"get_input_fields("Filter").map(|f| f.signature)"#,
     ),
     (
       r#"get_enum_values(get_type("Status"))"#,
@@ -1267,6 +1267,26 @@ fn function_hints_map_string_arguments_and_guessed_names_to_real_functions() {
       .unwrap(),
     json!(["Filter", "Status", "Int"])
   );
+}
+
+#[test]
+fn member_getters_accept_a_type_or_its_name() {
+  let mut engine = recovery_runtime();
+  let result = engine
+    .execute(
+      r#"[get_input_fields("Filter").map(|f| f.signature) == get_input_fields(get_type("Filter")).map(|f| f.signature),
+        get_values("Status").map(|v| v.value), get_values("User")]"#,
+    )
+    .result
+    .unwrap();
+  assert_eq!(result, json!([true, ["ACTIVE", "INACTIVE"], []]));
+  for name in ["get_input_fields", "get_values"] {
+    let error = engine.execute(&format!(r#"{name}("Missing")"#)).result.unwrap_err();
+    assert!(
+      error.contains(&format!("{name}: schema has no type named `Missing`")),
+      "{error}"
+    );
+  }
 }
 
 #[test]

@@ -11,7 +11,9 @@ Pass a Rhai script as `code` to `execute`. Combine related lookups in one script
 
 ## Choose a lookup
 
-Choose by the result you need. These are alternatives, not steps. Use the MCP `search` tool only for schema counts, execution mode or the Rhai reference.
+If you only have a question, start with `slice_schema` and the whole question. It returns the relevant fields, their arguments and root paths in one call. Look up only what the slice is missing, then validate the operation before running it.
+
+Otherwise, choose by the result you need. Use the MCP `search` tool only for schema counts, execution mode or the Rhai reference.
 
 - If you know the exact field, use `resolve_schema_coordinate("Repository.forks").signature`. If you're guessing the name, use a pattern or ranked search instead.
 - For a type summary, use `describe_type("Repository", #{limit: 10})`. The limit is 1 to 50. Its `.fields` array already contains signature strings. For large definitions, page through `get_type("Repository").sdl.sub_string(0, 4000)`.
