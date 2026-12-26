@@ -65,14 +65,14 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, context:
   get_fields::register(module, schema);
   get_fields_by_pattern::register(module, schema);
   get_implementations::register(module, schema, Rc::clone(&implementers));
-  get_input_fields::register(module);
+  get_input_fields::register(module, schema);
   get_input_types::register(module, schema);
   get_interfaces::register(module, schema);
   get_references::register(module, schema, references);
   get_root_fields_by_pattern::register(module, schema);
   get_type::register(module, schema);
   get_types_by_pattern::register(module, schema);
-  get_values::register(module);
+  get_values::register(module, schema);
   parse::register(module, schema);
   print_ast::register(module);
   resolve_schema_coordinate::register(module, schema);

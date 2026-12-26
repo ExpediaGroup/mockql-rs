@@ -217,7 +217,6 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
     );
     // A client with only tools/list can run the example without calling search first.
     let description = tool.description.as_deref().unwrap();
-    assert!(description.contains("slice_schema("));
     assert!(description.contains("likely schema terms in one string"));
     let ranked = description
       .lines()
@@ -233,13 +232,12 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
     );
     let example = description
       .lines()
-      .find(|line| line.starts_with("get_root_fields_by_pattern"))
-      .unwrap();
-    let answer = client.call_tool(execute(example)).await.unwrap();
-    assert_eq!(
-      answer.structured_content.unwrap()["result"],
-      json!([["myTrips(first: Int = 3): [Trip!]!", ["id: ID!"]]])
-    );
+      .find(|line| line.starts_with("slice_schema("))
+      .unwrap()
+      .replace("film characters and their homeworlds", "my trips");
+    let slice = client.call_tool(execute(&example)).await.unwrap();
+    let slice = slice.structured_content.unwrap()["result"].to_string();
+    assert!(slice.contains("myTrips(first: Int = 3): [Trip!]!"), "{slice}");
     let reference = client.call_tool(CallToolRequestParams::new("search")).await.unwrap();
     let text = &reference.content[0].as_text().unwrap().text;
     assert!(text.contains("2 query, 0 mutation, 0 subscription fields"));
