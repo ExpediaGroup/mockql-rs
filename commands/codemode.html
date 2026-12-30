@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6789f664.js";
+            window.path_to_searchindex_js = "../searchindex-92f4191e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-1f2d5a1c.js"></script>
@@ -197,49 +197,32 @@
 	}
 }
 </code></pre>
-<p>Call the <code>execute</code> tool with these arguments. The <a href="https://rhai.rs/book/">Rhai</a> script finds query fields with <code>film</code> in their names and returns their types.</p>
-<pre><code class="language-json">{
-	"code": "get_root_fields_by_pattern(\"film\").query.map(|f| [f.name, f.type.text])"
-}
-</code></pre>
-<p>SWAPI returns two matches. Use <code>film</code> for a single film.</p>
-<pre><code class="language-json">{
-	"result": [
-		["allFilms", "FilmsConnection"],
-		["film", "Film"]
-	],
-	"logs": []
-}
-</code></pre>
 <h2 id="from-a-question-to-a-validated-query"><a class="header" href="#from-a-question-to-a-validated-query">From a question to a validated query</a></h2>
-<blockquote>
-<p>Which characters appear in <em>A New Hope</em>, and what are their homeworlds?</p>
-</blockquote>
-<p>The film lists planets and characters separately. To pair each character with their homeworld, select <code>homeworld</code> on the character.</p>
+<p>Start with one MCP <code>search</code> call. You can use short keywords such as <code>{"query":"film characters homeworld"}</code>, split separate topics into <code>{"query":["film characters","person homeworld"]}</code> or send the whole question.</p>
+<pre><code class="language-json">{
+	"query": "Which characters appear in the film A New Hope, and what are their homeworlds?"
+}
+</code></pre>
+<p>The <a href="../codemode-reference.html#schema-slices">schema slice</a> shows fields and their return types. Use <code>film</code> for a single film. The film lists planets and characters separately. To pair each character with their homeworld, select <code>homeworld</code> on the character.</p>
 <pre><code class="language-text">film(filmID: "1")
 ├── planetConnection → planets       Planets in the film
 └── characterConnection → characters
     ├── name                         Character's name
     └── homeworld → name             Character's homeworld
 </code></pre>
-<h3 id="search-the-schema"><a class="header" href="#search-the-schema">Search the schema</a></h3>
-<p>Pass each script below as the <code>code</code> argument to a separate <code>execute</code> call. Start with one question so MockQL can <a href="../codemode-reference.html#schema-search">rank related fields together</a>.</p>
-<pre><code class="language-rhai">let hits = search_schema(
-	"What are the homeworlds of the characters in a film?",
-	#{kinds: ["field"], limit: 10}
-);
-hits.map(|hit| [hit.coordinate, hit.definition.type.named_type])
+<h3 id="check-missing-details"><a class="header" href="#check-missing-details">Check missing details</a></h3>
+<p>If the slice leaves out a field or type, check several exact names at once. Call <code>execute</code> with this <a href="https://rhai.rs/book/">Rhai</a> script.</p>
+<pre><code class="language-json">{
+	"code": "inspect_schema([\"Root.film\", \"Film.characterConnection\", \"FilmCharactersConnection.characters\", \"Person.homeworld\"])"
+}
 </code></pre>
-<p>Look for these pairs in the results. <code>characters</code> returns a list of <code>Person</code> objects. Each <code>Person</code> has a <code>homeworld</code> field of type <code>Planet</code>.</p>
-<pre><code class="language-json">[
-	["FilmCharactersConnection.characters", "Person"],
-	["Person.homeworld", "Planet"],
-	["Film.characterConnection", "FilmCharactersConnection"]
-]
+<p>The <a href="../codemode-reference.html#batch-lookups">result map</a> pairs each coordinate with its field signature. <code>characters</code> returns a list of <code>Person</code> objects. Each <code>Person</code> has a <code>homeworld</code> field of type <code>Planet</code>. If you don’t know the exact names, use <a href="../codemode-reference.html#schema-search">ranked search</a> to get the best matches and their signatures.</p>
+<pre><code class="language-rhai">search_schema("person homeworld", #{kinds: ["field"], limit: 5})
+  .map(|hit| [hit.coordinate, hit.signature])
 </code></pre>
 <h3 id="find-the-path-to-each-character"><a class="header" href="#find-the-path-to-each-character">Find the path to each character</a></h3>
-<p>SWAPI calls its query root <code>Root</code>, so <code>Root.film</code> identifies the field we found earlier. Find the shortest path from its return type to <code>Person</code>. A path to <code>Planet</code> would go through <code>planetConnection</code> and skip the characters.</p>
-<pre><code class="language-rhai">let film = resolve_schema_coordinate("Root.film");
+<p>Pass each script below as <code>code</code> to a separate <code>execute</code> call. SWAPI calls its query root <code>Root</code>. Get the <code>film</code> field definition and find the shortest path from its return type to <code>Person</code>. A path to <code>Planet</code> would go through <code>planetConnection</code> and skip the characters.</p>
+<pre><code class="language-rhai">let film = get_field("Root", "film");
 shortest_path(film.type.named_type, "Person")
 </code></pre>
 <p>The result lists the fields to select under <code>film</code>, in order:</p>
@@ -249,8 +232,11 @@ shortest_path(film.type.named_type, "Person")
 ]
 </code></pre>
 <h3 id="build-and-validate-the-query"><a class="header" href="#build-and-validate-the-query">Build and validate the query</a></h3>
+<p>If you know the fields, <a href="../codemode-reference.html#query-drafts"><code>draft_query</code></a> adds typed variables for any missing required field arguments. Keep optional arguments such as <code>filmID</code> in the query to specify which record you want.</p>
+<pre><code class="language-rhai">draft_query(`{ film(filmID: "1") { characterConnection { characters { name homeworld { name } } } } }`)
+</code></pre>
 <p>Start with <code>name</code> and <code>homeworld { name }</code>. Wrap that selection in <code>characters</code>, then in <code>characterConnection</code>. The script reads both names from the path. It supplies <code>filmID: "1"</code> because <code>shortest_path</code> omits arguments.</p>
-<pre><code class="language-rhai">let film = resolve_schema_coordinate("Root.film");
+<pre><code class="language-rhai">let film = get_field("Root", "film");
 let path = shortest_path(film.type.named_type, "Person");
 let selection = "name homeworld { name }";
 path.reverse();
