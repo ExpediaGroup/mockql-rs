@@ -256,3 +256,53 @@ fn bounds_steps_and_requires_string_entries() {
     ],
   );
 }
+
+#[test]
+fn refinements_respect_narrowed_return_types_across_fields() {
+  let mut mode = runtime(
+    "type Query { shop: Store vendor: Vendor }
+     interface Vendor { goods: Product }
+     type Store implements Vendor { goods: Apple }
+     type Market implements Vendor { goods: Product }
+     interface Product { id: ID! }
+     type Apple implements Product { id: ID! }
+     type Pear implements Product { id: ID! }",
+  );
+  assert_errors(
+    &mut mode,
+    &[(
+      r#"follow_fields("Query", ["shop", "... on Vendor", "goods", "... on Pear"])"#,
+      &["step 4", "no overlapping concrete types"],
+    )],
+  );
+  for steps in [
+    r#""shop", "... on Vendor", "goods", "... on Apple""#,
+    r#""vendor", "... on Market", "... on Vendor", "goods", "... on Pear""#,
+  ] {
+    let path = mode
+      .execute(&format!(r#"follow_fields("Query", [{steps}, "id"])"#))
+      .result
+      .unwrap();
+    assert_eq!(path["to"], "ID");
+  }
+}
+
+#[test]
+fn typename_is_a_leaf_on_every_composite() {
+  let mut mode = runtime(ABSTRACT);
+  for owner in ["User", "Node", "Result"] {
+    let path = mode
+      .execute(&format!(r#"follow_fields("{owner}", ["__typename"])"#))
+      .result
+      .unwrap();
+    assert_eq!(path["steps"][0]["coordinate"], format!("{owner}.__typename"));
+    assert_eq!(path["steps"][0]["type"], "String!");
+  }
+  assert_errors(
+    &mut mode,
+    &[
+      (r#"follow_fields("ID", ["__typename"])"#, &["ID", "__typename"]),
+      (r#"follow_fields("Query", ["__schema"])"#, &["Query", "__schema"]),
+    ],
+  );
+}

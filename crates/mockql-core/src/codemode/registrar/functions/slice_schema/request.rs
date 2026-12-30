@@ -15,15 +15,16 @@
 //! Validate Rhai arguments and the requested root before the first slice builds the index.
 
 use super::super::ScriptResult;
-use crate::codemode::registrar::MAX_PHRASE_BYTES;
+use super::super::options;
 use apollo_compiler::Schema;
 use apollo_compiler::ast::OperationType;
 use rhai::{Dynamic, Map};
 
 const CALLER: &str = "slice_schema";
-pub(super) const MAX_INTENTS: usize = 4;
-pub(super) const DEFAULT_MAX_BYTES: usize = 10_000;
-pub(super) const MAX_BYTES: usize = 16_000;
+pub(super) const SHORT_WORDS: usize = 7;
+pub(super) const DEFAULT_MAX_BYTES: usize = 22 * 1024;
+pub(super) const WORD_BYTES: usize = 32 * 1024;
+pub(super) const MAX_BYTES: usize = 38 * 1024;
 
 #[derive(Debug)]
 pub(super) struct SliceRequest {
@@ -34,19 +35,25 @@ pub(super) struct SliceRequest {
 
 impl SliceRequest {
   pub(super) fn parse(intent: Dynamic, mut options: Map) -> ScriptResult<Self> {
-    let intents = parse_intents(intent)?;
-    let max_bytes = match options.remove("max_bytes") {
+    let intents = options::intents(intent, CALLER)?;
+    let budget = options.remove("max_bytes");
+    let operation = match options.remove("operation") {
+      Some(value) => parse_operation(&value)?,
+      None => OperationType::Query,
+    };
+    let max_bytes = match budget {
       Some(value) => value
         .as_int()
         .ok()
         .and_then(|n| usize::try_from(n).ok())
         .filter(|n| (1..=MAX_BYTES).contains(n))
         .ok_or_else(|| format!("{CALLER}: max_bytes must be an integer from 1 to {MAX_BYTES}"))?,
-      None => DEFAULT_MAX_BYTES,
-    };
-    let operation = match options.remove("operation") {
-      Some(value) => parse_operation(&value)?,
-      None => OperationType::Query,
+      // Leave room for alternative paths when a single keyword is ambiguous.
+      None => match intents.as_slice() {
+        [s] if (2..=SHORT_WORDS).contains(&s.split_whitespace().count()) => MAX_BYTES,
+        [s] if operation == OperationType::Query && s.bytes().all(|c| c.is_ascii_alphabetic()) => WORD_BYTES,
+        _ => DEFAULT_MAX_BYTES,
+      },
     };
     if let Some(key) = options.keys().next() {
       return Err(format!("{CALLER}: unknown option `{key}`; use max_bytes or operation").into());
@@ -64,28 +71,6 @@ impl SliceRequest {
       .map(|name| name.as_str())
       .ok_or_else(|| format!("{CALLER}: schema has no {} root type", self.operation).into())
   }
-}
-
-fn parse_intents(intent: Dynamic) -> ScriptResult<Vec<String>> {
-  if intent.is_string() {
-    return Ok(vec![parse_intent(&intent)?]);
-  }
-  let shape = || format!("{CALLER}: intent must be a string or an array of 1 to {MAX_INTENTS} strings");
-  let items = intent.as_array_ref().map_err(|_| shape())?;
-  if !(1..=MAX_INTENTS).contains(&items.len()) {
-    return Err(shape().into());
-  }
-  items.iter().map(parse_intent).collect()
-}
-
-fn parse_intent(value: &Dynamic) -> ScriptResult<String> {
-  let text = value
-    .as_immutable_string_ref()
-    .map_err(|_| format!("{CALLER}: every intent must be a string"))?;
-  if text.len() > MAX_PHRASE_BYTES || text.trim().is_empty() {
-    return Err(format!("{CALLER}: each intent must be nonblank and at most {MAX_PHRASE_BYTES} UTF-8 bytes").into());
-  }
-  Ok(text.trim().to_owned())
 }
 
 fn parse_operation(value: &Dynamic) -> ScriptResult<OperationType> {

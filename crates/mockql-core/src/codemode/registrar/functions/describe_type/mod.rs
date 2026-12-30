@@ -16,13 +16,31 @@ mod definition;
 #[cfg(test)]
 mod tests;
 
+use crate::codemode::registrar::MAX_PHRASE_BYTES;
 use crate::codemode::registrar::types::TypeSummary;
 use apollo_compiler::Schema;
 use apollo_compiler::validation::Valid;
-use rhai::{FuncRegistration, Map, Module};
+use definition::MAX_NAMES;
+use rhai::{Array, FuncRegistration, Map, Module};
 use std::rc::Rc;
 
 pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, implementers: Rc<super::ImplementerIndex>) {
+  let batch = Rc::clone(schema);
+  let implementations = Rc::clone(&implementers);
+  FuncRegistration::new("inspect_schema")
+    .in_global_namespace()
+    .with_params_info(["names: [String]", "Map"])
+    .with_comments([
+      &format!(
+        "/// Inspect 1–{MAX_NAMES} exact names or coordinates (each nonblank, ≤{MAX_PHRASE_BYTES} UTF-8 bytes)."
+      ),
+      "/// Return the map directly or index by trimmed name. Types get describe_type summaries, members and",
+      "/// directives get signature strings, and missing or invalid coordinates get #{error: ...}.",
+      r#"/// Example: inspect_schema(["Query.user", "User", "Role", "UserFilter"])"#,
+    ])
+    .set_into_module(module, move |names: Array| {
+      definition::inspect_schema(&batch, &implementations, names)
+    });
   let schema_default = Rc::clone(schema);
   let implementers_default = Rc::clone(&implementers);
   FuncRegistration::new("describe_type")
@@ -39,7 +57,6 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, implemen
       definition::describe_type(&schema_default, &implementers_default, name, Map::new()).map(TypeSummary::into_map)
     });
   let schema_options = Rc::clone(schema);
-  let implementers_options = Rc::clone(&implementers);
   FuncRegistration::new("describe_type")
     .in_global_namespace()
     .with_params_info(["name: String", "options: Map", "Map"])
@@ -49,6 +66,6 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, implemen
       "/// input_fields, required_fields (filtered before its own limit) and is_one_of; enums have values; scalars only common keys.",
     ])
     .set_into_module(module, move |name: &str, options: Map| {
-      definition::describe_type(&schema_options, &implementers_options, name, options).map(TypeSummary::into_map)
+      definition::describe_type(&schema_options, &implementers, name, options).map(TypeSummary::into_map)
     });
 }

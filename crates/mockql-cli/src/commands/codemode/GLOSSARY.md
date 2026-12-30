@@ -1,6 +1,6 @@
 # Code Mode
 
-In Code Mode, MockQL runs an agent's **script** locally to explore a GraphQL schema. With `--graphql-url`, `execute_operation` validates a **document** and sends the selected **operation** to the upstream service.
+In Code Mode, the MCP `search` tool takes one or more **search phrases** in `query` and returns a **schema slice**. The `execute` tool runs a Rhai **script** locally. With `--graphql-url`, `execute_operation` validates a **document** and sends the selected **operation** to the upstream service.
 
 The examples use a GitHub query for a repository's name and the names of up to five forks in alphabetical order.
 
@@ -34,6 +34,9 @@ _Avoid_: Script
 **Request**:
 A map containing a **document** in `query`, optional `variables`, and an `operationName` to select one **operation** when the document contains several.
 
+**Query draft**:
+A locally validated query. `query_examples(intent)` proposes up to three drafts from field names or keywords. `draft_query(source)` completes an existing query. A draft can contain typed variables for missing required arguments and requested filters. The caller checks the selection and supplies the values.
+
 **Validation**:
 `validate(source)` checks that a **document** follows GraphQL rules and agrees with the schema. `validate_request(request)` also checks operation selection and variable values. Neither sends a request or proves the caller can access the data.
 
@@ -62,7 +65,7 @@ A short form of a **definition**, such as `nodes: [Repository]`. A field signatu
 A filtered, bounded view of a type, not its full **definition**; it may include only part of the type's fields or details.
 
 **Schema slice**:
-A size-limited excerpt of the schema showing relevant **field paths** from an operation root. An omitted field may still exist in the full schema.
+A size-limited excerpt showing relevant **field paths** from an operation root. A slice can omit fields, optional arguments, input fields, enum values and union members. Validate the resulting **request** against the full schema.
 
 **Named type**:
 The underlying type without list or non-null markers. `RepositoryConnection.nodes` returns `[Repository]`, so its named type is `Repository`.
@@ -95,7 +98,7 @@ A substring of a **schema element**'s name, ignoring ASCII letter case. `repo` m
 _Avoid_: Regular expression
 
 **Search phrase**:
-Plain text that can match names, descriptions, or related terms without special query syntax. The agent can include likely schema terms in the same string as the question, e.g. `"Who copied this repository? Repository forks owner login"`.
+Plain text that can match names, descriptions and related terms. For example, `"repository forks"` can identify a field on `Repository`. Use an exact **schema coordinate** to check a specific match.
 
 **Kind filter**:
 A restriction on the **kinds** of **schema elements** eligible for a search. A field-only search excludes `RepositoryConnection` itself but can still find `Repository.forks`.
@@ -104,7 +107,7 @@ A restriction on the **kinds** of **schema elements** eligible for a search. A f
 A **schema element** eligible under the **kind filter** that matches a **search phrase** or is related to a match through a parent or return type.
 
 **Rank**:
-The position of a **candidate** in search results. A question can rank candidates by their relationships to matching types.
+The position of a **candidate** in the results. A search can use field names, descriptions and relationships between types. A field that ranks highly for several phrases can move up the combined list. A **kind filter** restricts which results compete for the available places.
 
 **Search result**:
 A **candidate** that ranks high enough to appear in the returned list. Its **schema coordinate** identifies the match, and its **definition** lets the agent check whether it answers the question.

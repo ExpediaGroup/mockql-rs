@@ -77,10 +77,10 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, context:
   print_ast::register(module);
   resolve_schema_coordinate::register(module, schema);
   // search_schema and slice_schema share one lazy index build per schema.
-  let index = search_schema::SharedIndex::default();
+  let index = Rc::new(search_schema::SharedIndex::new(Rc::clone(&implementers)));
   search_schema::register(module, schema, Rc::clone(&index));
-  shortest_path::register(module, schema, Rc::clone(&implementers));
-  slice_schema::register(module, schema, index, implementers);
+  shortest_path::register(module, schema, implementers);
+  slice_schema::register(module, schema, index);
   utilities::register(module);
   validate::register(module, schema);
   validate_request::register(module, schema);

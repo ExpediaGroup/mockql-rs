@@ -13,23 +13,27 @@ calls into this crate.
 
 Enable the `code-mode` feature to inspect a validated schema without `MockService`.
 The [Code Mode glossary](../mockql-cli/src/commands/codemode/GLOSSARY.md) distinguishes schema coordinates, definitions, and search results.
-Create one `ScriptRuntime` per schema and call `execute` for each script.
+Create one `ScriptRuntime` per schema. Call `runtime.slice_schema(vec![question])` with one to four strings to bind questions as data, or `runtime.execute(code)` for Rhai scripts.
+In a script, [`inspect_schema`](../../mdbook/src/codemode-reference.md#batch-lookups) batches exact names and coordinates. Use `get_field("User", "name")` for a native field definition.
 The [Rhai sandbox](src/codemode/tools/execute/mod.rs) resets variables, logs and execution limits on every call.
-[`search_schema`](../../mdbook/src/codemode-reference.md#schema-search) and [`slice_schema`](../../mdbook/src/codemode-reference.md#schema-slices) share one local Tantivy index of GraphQL coordinates. The engine builds it on first use and reuses it across scripts.
+[`search_schema`](../../mdbook/src/codemode-reference.md#schema-search) and [`slice_schema`](../../mdbook/src/codemode-reference.md#schema-slices) share one local Tantivy index of GraphQL coordinates. The first text search builds the index and later scripts reuse it. Both accept a phrase or up to four phrases. `search_schema` ranks matches across the phrases. `slice_schema` reserves space for each topic before filling in nearby fields. A slice of reachable, exact field coordinates can bypass indexing.
 
 The [registrar](src/codemode/registrar/mod.rs) builds the Rhai module.
 
 - In [`functions/`](src/codemode/registrar/functions), each folder pairs a Rhai registration in `mod.rs` with its implementation in `definition.rs`. For example, see [`get_fields/`](src/codemode/registrar/functions/get_fields). Small predicates share `utilities.rs`.
 - In [`types/`](src/codemode/registrar/types), each type has its own file under `schema/`, `executable/`, `shared/` or `projections/`. Register getters with `FuncRegistration::new_getter`.
-- MCP `search` generates the [reference](src/codemode/tools/search/mod.rs) from Rhai registrations. Keep each function's signature and description together with `.with_params_info(...)` and `.with_comments(...)`.
+- MCP `search` with no arguments generates the [reference](src/codemode/tools/search/mod.rs) from Rhai registrations. Keep each function's signature and description together with `.with_params_info(...)` and `.with_comments(...)`.
 
 ### Following a schema search
 
-Start in [`search_schema/`](src/codemode/registrar/functions/search_schema). `mod.rs` registers both overloads and `definition.rs` connects the steps:
+Start in [`search_schema/`](src/codemode/registrar/functions/search_schema). `mod.rs` registers `search_schema` and `query_examples`. The implementation is split across these files.
 
 - `request.rs` checks the query, kinds, and limit before the first index build.
 - `coordinates.rs` collects searchable names and descriptions from GraphQL definitions.
-- `index.rs` builds the index, filters by kind, and ranks matches with BM25 and schema relationships.
+- `index.rs` builds the index and ranks lexical matches with BM25. `index/graph.rs` follows field return types and combines lexical and graph scores for keyword searches.
+- `paths.rs` caches routes from the query root and finds arguments, input fields and enum values that match a clue.
+- `examples.rs` turns ranked fields and relationships into `query_examples` drafts. Each draft goes through the same completion and validation as `draft_query`.
+- [`slice_schema/`](src/codemode/registrar/functions/slice_schema) connects ranked fields to the requested operation root. Its renderer fits field paths and input declarations into a byte limit. Validate operations against the original schema.
 
 Only the final matches need a [coordinate lookup](src/codemode/registrar/functions/resolve_schema_coordinate/definition.rs).
 The [search result projection](src/codemode/registrar/types/projections/search_result.rs) keeps the definition available to the script.

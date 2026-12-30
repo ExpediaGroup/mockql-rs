@@ -67,7 +67,8 @@ fn build_reference() -> Result<String, Box<dyn std::error::Error>> {
   Call depth limit: {} (closures count). Use a loop and array stack for traversal. Seed .reduce(|acc, x| ..., initial).
   Limits: {MAX_OPERATIONS} operations, 5s, {MAX_ARRAY} array items, {MAX_MAP} map entries, {MAX_STRING} string bytes. Filter before collecting.
   .sort() and .replace() mutate in place; like try/catch they return (). Return the changed variable afterwards.
-  Patterns are case-insensitive substrings; "" matches all. Exact names are case-sensitive and throw if missing.
+  Patterns are case-insensitive substrings; "" matches all. Exact names are case-sensitive.
+  Missing exact names throw by default. inspect_schema returns an error for each missing key.
   .signature includes types, arguments and defaults. Check .deprecation_reason and input type .is_one_of separately.
 
 Functions:
@@ -112,6 +113,9 @@ fn reference_lists_exactly_the_registered_functions() {
     .collect();
   registered.sort_unstable();
   let text = reference();
+  assert!(text.contains("inspect_schema(names: [String]) -> Map"));
+  assert!(text.contains("get_field(owner: String, name: String) -> FieldDefinition"));
+  assert!(text.contains("inspect_schema returns an error for each missing key"));
   let documented: Vec<_> = text
     .lines()
     .filter_map(|line| line.strip_prefix("  "))

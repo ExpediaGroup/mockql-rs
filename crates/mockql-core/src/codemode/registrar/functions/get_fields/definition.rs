@@ -29,6 +29,31 @@ pub(in super::super) fn fields(ty: &ExtendedType) -> Option<&IndexMap<Name, Comp
   }
 }
 
+/// A paginated result may expose nodes directly, through its edges, or both.
+pub(in super::super) struct Connection<'s> {
+  pub item: &'s str,
+  pub edge: Option<&'s str>,
+  pub nodes: bool,
+}
+
+pub(in super::super) fn connection<'s>(schema: &'s Schema, ty: &str) -> Option<Connection<'s>> {
+  let members = fields(&schema.types[ty])?;
+  members.get("pageInfo")?;
+  let nodes = members.get("nodes").filter(|f| f.ty.is_list());
+  let via = members.get("edges").filter(|f| f.ty.is_list()).and_then(|f| {
+    let edge = f.ty.inner_named_type().as_str();
+    let node = fields(&schema.types[edge])?.get("node")?;
+    Some((edge, node.ty.inner_named_type().as_str()))
+  });
+  Some(Connection {
+    item: nodes
+      .map(|n| n.ty.inner_named_type().as_str())
+      .or_else(|| via.map(|(_, item)| item))?,
+    edge: via.map(|(edge, _)| edge),
+    nodes: nodes.is_some(),
+  })
+}
+
 pub(in super::super) fn matching_fields<'a>(
   ty: &'a ExtendedType,
   pattern: &'a str,

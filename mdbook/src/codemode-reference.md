@@ -16,8 +16,11 @@ The skill teaches the agent to combine schema lookups in one Rhai script, enrich
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
+| `search` | `{"query":"film characters and their homeworlds"}` | A [schema slice](#schema-slices) as plain SDL text, starting at the query root. |
 | `search` | `{}` | Schema counts, execution mode, Rhai function signatures, descriptions and read-only properties. |
 | `execute` | `code` and optional `text_only` | The last expression in the script as `result` and any `print` output as `logs`. |
+
+For `search`, pass one nonblank question or up to four topics, each at most 500 UTF-8 bytes. For example, `{"query":["film characters","planet climate"]}` searches both topics and returns a single excerpt. Include likely field names if you know them. The server treats the strings as data. SDL comments give guidance or explain when no matching path fits. Use `slice_schema` in a script for the excerpt alone or to change the root or size limit.
 
 By default, `execute` returns both JSON text and `structuredContent`. With `text_only` set to `true`, the response contains only the JSON text.
 
@@ -40,7 +43,9 @@ Pattern searches match part of a name and ignore case. An empty string matches e
 
 To inspect all three roots, map the result directly. Matches appear in query, mutation, then subscription order. `operation` distinguishes roots even when fields share a name, `coordinate` uses the schema's actual root type, and `definition` provides the full field definition.
 
-`get_fields` accepts either an exact type name or a type from `get_type`. `get_fields_by_pattern` accepts the same receivers, plus one case-insensitive substring or an array of 1 to 50 substrings (OR). It returns native `FieldDefinition` values in declaration order without capping result fields, or `[]` for other kinds. Use it when you know the owner type but not the field name.
+`get_field` and `get_fields` accept either an exact type name or a type from `get_type`. For a single field, `get_field("Film", "title").signature` returns its signature and raises an error if the type or field is unknown.
+
+`get_fields_by_pattern` accepts the same receivers, plus one case-insensitive substring or an array of 1 to 50 substrings (OR). It returns native `FieldDefinition` values in declaration order without capping result fields, or `[]` for other kinds. Use it when you know the owner type but not the field name.
 
 ```rhai
 get_fields_by_pattern("Film", ["title", "director"]).map(|f| f.signature)
@@ -59,53 +64,71 @@ get_root_fields_by_pattern("film").map(|f| #{
 })
 ```
 
+## Batch lookups
+
+`inspect_schema` looks up 1–16 exact, case-sensitive type names or schema coordinates in one call. Each entry must be a nonblank string of at most 500 UTF-8 bytes. MockQL checks these limits before trimming names and combining duplicates.
+
+```rhai
+inspect_schema(["Root.film", "Root.film(filmID:)", "Film", "Person.homeworld"])
+```
+
+Return the map directly or index it by trimmed name, such as `results["Person.homeworld"]`. A type name yields the default `describe_type` summary. Its `.fields` entries are signature strings. If `truncated` is true, search all matching names with `get_fields_by_pattern("Film", ["title", "director"]).map(|f| f.signature)`. Use `get_fields("Film")` for every field definition, including deprecated fields. Members and directives yield signature strings. An invalid or unknown coordinate yields `#{error: ...}` for that key while other lookups still succeed.
+
 ## Schema slices
 
-Schema slicing is optional. If you already know the operation, you can validate it directly. Use `slice_schema` when you need related fields and their paths from an operation root together. It returns a string of GraphQL schema definition language (SDL), not a query or data.
+If you already know the operation, you can validate it directly. Otherwise, use `search` with a question or call `slice_schema` from a Rhai script. Both show related fields and paths from an operation root in GraphQL schema definition language (SDL).
 
 ```rhai
 slice_schema("film characters and their homeworlds")
 ```
 
-When a question spans separate parts of the schema, pass one phrase per part: MockQL ranks each phrase separately and takes matches from each in turn.
+For several paths, pass one phrase per path. MockQL considers the leading match for each phrase first, then favors fields that rank highly for several phrases. For explicit coordinates, mutations and subscriptions, it takes turns across the lists.
 
 ```rhai
 slice_schema(["film characters", "person homeworld"], #{max_bytes: 6000})
 ```
 
-Pass one nonblank phrase or an array of 1–4 such phrases, each at most 500 UTF-8 bytes. MockQL interleaves ranked field matches, connects reachable fields to the root and adds nearby fields as space permits.
+Pass one nonblank phrase or an array of 1–4 such phrases, each at most 500 UTF-8 bytes. MockQL connects reachable fields to the root and adds nearby fields as space permits. One or two keywords can also identify an argument, a nested input field or an enum value. When a word has no direct match, an unambiguous alternate spelling or a clue in an argument or input description can identify a field. Use `inspect_schema` to check its full signature. If there are no hits, try an alternative phrase or browse the first 40 query fields with `get_fields(get_root_types().query).map(|f| f.name).extract(0, 40)`. These are entry points for the entire API.
 
-- `operation` selects the schema's `query` (default), `mutation` or `subscription` root. An unavailable root is an error. This only inspects the schema; it never runs an operation.
-- `max_bytes` limits the SDL string to 1–16,000 UTF-8 bytes (default 10,000), not tokens. If no reachable match is found or no excerpt fits, the result is `""`.
+- `operation` selects the schema's `query` (default), `mutation` or `subscription` root. An unavailable root is an error. Slicing never runs an operation.
+- `max_bytes` sets a budget of 1–38,912 UTF-8 bytes for the SDL string. A single query word made of ASCII letters defaults to 32 KiB. One phrase of 2–7 whitespace-separated words defaults to 38 KiB. Other requests, including batches of distinct phrases, default to 22 KiB. MockQL trims each phrase and removes duplicates before choosing the budget. If no reachable match is found or no excerpt fits, the result is `""`.
 
-Treat the slice as a guide, not a standalone schema. It can omit fields, including optional input fields, or show only a type name (for example, for a large enum). Use `get_type` for a full definition and `validate` to check a draft against the full schema.
+A slice preserves required arguments on the fields it shows and marks deprecated fields. It can omit optional arguments, input fields, enum values and union members. A type can appear by name without any of its fields. Treat the excerpt as a guide to writing the operation. Running it as a standalone schema can silently skip fields behind an interface. Check missing details with [`inspect_schema`](#batch-lookups) or `get_type("Film").sdl`. Use `validate_request` with the operation and its variables to check them against the full schema.
 
 ## Schema search
 
-The first `search_schema` or `slice_schema` call builds a shared Tantivy index in memory. The index covers names, descriptions, and related schema terms. Later calls in the same session reuse it.
+The first text search builds a local Tantivy index of names, descriptions and related terms. Later calls in the same session reuse it. A slice requested entirely by reachable field coordinates, such as `slice_schema(["Root.film", "Film.title"])`, can skip the index.
 
 ```rhai
 search_schema("film characters", #{kinds: ["field"], limit: 5})
 ```
 
-For one multiword question, filter to `field` alone or to `object`, `interface`, or both. MockQL starts with BM25 matches and follows one step through declared return types, looking through Relay connections to their nodes. Related fields can appear without matching the question directly. A highly ranked parent can crowd out direct matches. With a limit of at least 10, the first ten field results retain the top two lexical field matches when available.
+For an abbreviation, include the expanded name in the same call. For a vague term, add an alternative wording. MockQL combines the ranks from each phrase and, when the joined text fits in 500 bytes, a search for that text. One limit applies to the merged list.
 
-Identifiers, coordinates, unfiltered searches and other kind combinations use lexical search. Both paths run locally without embeddings or a model call.
+```rhai
+search_schema(["homeworld", "birth planet"], #{kinds: ["field"], limit: 5})
+    .map(|hit| [hit.coordinate, hit.signature])
+```
 
-Add `on` to search only output fields declared directly by one exact, case-sensitive object or interface type. MockQL filters by owner before ranking and applying `limit`, and uses lexical BM25 ranking without following return types. With `on`, omit `kinds` or pass `kinds: ["field"]`; other kinds are an error.
+For short searches, try a type and a field together, such as `"film title"`. MockQL considers both `Film.title` and names such as `filmTitle`. A phrase without a kind filter can return related fields and types alongside arguments, input fields and other lexical matches.
+
+Use `kinds: ["field"]` to find output fields, or `kinds: ["object", "interface"]` to find records. MockQL uses BM25 scores and declared field relationships, including the items behind Relay connections. A field name can help identify its owner or the type returned by a root field. For a short lookup, MockQL can suggest records by their initials or a three- or four-letter prefix. For example, `PO` can suggest `PurchaseOrder` and `Query.purchaseOrders`. Literal hits keep priority and `on` disables these suggestions. Confirm the name and signature before using a match. All ranking runs locally without model calls.
+
+To restrict the search to a known owner, set `on` to the exact, case-sensitive name of an object or interface. MockQL ranks its declared output fields lexically and then applies `limit`. With `on`, omit `kinds` or pass `kinds: ["field"]`. Other kinds produce an error.
 
 ```rhai
 search_schema("title", #{on: "Film", limit: 3}).map(|hit| hit.coordinate)
 ```
 
-The graph ranking heuristics were developed on the GraphQL AI working group's public retrieval prompts, not a held-out evaluation. Those prompts exercise field-only and combined object/interface searches; single-kind type filters are covered by unit tests. English stemming can treat words such as `listing` as common words in a question.
+The GraphQL AI working group's public retrieval prompts were used during development. The benchmark guide in the repository distinguishes results on those prompts from additional short searches written for evaluation.
 
 | Input | Accepted values |
 | --- | --- |
-| Query | One nonblank string of up to 500 UTF-8 bytes. Append likely schema terms to the question in the same string. |
+| Query | One nonblank string or an array of 1–4 nonblank strings, each up to 500 UTF-8 bytes. MockQL trims the strings and combines duplicates. |
 | `limit` | An integer from 1 to 50. The default is 10. |
 | `kinds` | A nonempty array of kinds. MockQL filters results before applying the limit. The default includes all kinds. |
 | `on` | An exact object or interface type name. Returns only that type's output fields, implies field-only results, and filters before the limit. |
+| `fuzzy` | Set to `true` to suggest similar output field names. Defaults to `false`. |
 
 `search_schema` returns an array of `SearchResult` objects in rank order, or `[]` if nothing matches. JSON results contain `coordinate`, `kind`, and `signature`. Rhai also exposes `name`, `description` when present, and `definition`.
 
@@ -122,7 +145,23 @@ hits.map(|hit| [hit.coordinate, hit.definition.type.named_type])
 | Fields and values | `field`, `argument`, `input_field`, `enum_value` |
 | Directives | `directive`, `directive_argument` |
 
-Aliases: `type` maps to `object`, and `enumValue` maps to `enum_value`.
+The kind aliases `type`, `input` and `enumValue` map to `object`, `input_object` and `enum_value` respectively.
+
+### Recover a misspelled field
+
+For a likely typo, set `fuzzy: true`. Supply a field name of 4–64 ASCII letters. MockQL can suggest a missing, extra or substituted letter, or two adjacent letters in the wrong order.
+
+```rhai
+search_schema("releaseDte", #{on: "Film", fuzzy: true}).map(|hit| hit.signature)
+```
+
+If you don't know the owner, return the coordinates and check which type you can reach with [`find_paths`](#paths-and-references).
+
+```rhai
+search_schema("releaseDte", #{kinds: ["field"], fuzzy: true}).map(|hit| hit.coordinate)
+```
+
+Exact matches take priority. Spelling suggestions skip deprecated fields and require an explicit owner for mutation and subscription roots. Normal search matches can still appear in the list. Confirm the name and path before using a field.
 
 ## Return types
 
@@ -131,7 +170,7 @@ Aliases: `type` maps to `object`, and `enumValue` maps to `enum_value`.
 Rhai also accepts `type.signature` for `type.text` and `.args` for `.arguments`. The getters `named_type`, `is_list`, `is_non_null`, `type_kind`, `is_required`, `has_default_value`, `default_value` and `deprecation_reason` also accept camelCase, for example `field.type.namedType`. These aliases apply only to native getters. Map keys, JSON output and the `search` reference keep their original names.
 
 ```rhai
-let field = get_field(get_type("FilmCharactersConnection"), "characters");
+let field = get_field("FilmCharactersConnection", "characters");
 describe_type(field.type.named_type, #{limit: 5}).fields
 ```
 
@@ -169,7 +208,7 @@ An interface or union counts as a match if it shares a possible object type with
 | `steps` | Field and type condition steps in order. |
 | `required_arguments` | Required arguments (non-null without defaults) of fields on the path, each `#{coordinate, type}`, for example hypothetical `#{coordinate: "Catalog.product(sku:)", type: "String!"}`. |
 
-A field step contains `coordinate`, `name`, `signature`, `type`, and `named_type`. A type condition step contains `type_condition`. `type` preserves list and non-null markers; `named_type` strips them.
+A field step contains `coordinate`, `name`, `signature`, `type`, and `named_type`. A type condition step contains `type_condition`. On objects, interfaces and unions, `"__typename"` can be the last step. `type` preserves list and non-null markers; `named_type` strips them.
 
 ```rhai
 let root = get_root_types().query;
@@ -209,7 +248,7 @@ find_references("Person", #{kinds: ["field"], pattern: "characters", limit: 5}).
 
 `resolve_schema_coordinate` looks up a definition by its exact location in the schema, such as `Root.film(filmID:)`. The lookup skips the search index. Invalid or unknown coordinates raise an error.
 
-The function accepts coordinates for types, fields, arguments, input fields, enum values, directives, and directive arguments.
+The function accepts coordinates for types, fields, arguments, input fields, enum values, directives and directive arguments. A meta-field such as `__typename` has no declared schema coordinate. To check it on a composite type, use `follow_fields("Film", ["__typename"])`.
 
 ```rhai
 resolve_schema_coordinate("Root.film(filmID:)").type.text  // "ID"
@@ -237,9 +276,59 @@ Introspection reports directive definitions but not every place the schema appli
 | `is_builtin` | GraphQL defines the directive, such as `@oneOf`. Its signature may differ from the server's schema text. |
 | Descriptions of `ID`, `String`, `Int`, `Float`, and `Boolean` | Apollo supplies these descriptions instead of the server. |
 
+## Query drafts
+
+`draft_query(source)` accepts one GraphQL query, fills in missing required field arguments with typed variables and returns the validated query as a string. It runs locally. You choose the fields, optional filters and pagination.
+
+For example, given `product(id: ID!): Product` and `Product.title: String`, this script adds `$id: ID!` and checks the supplied value.
+
+```rhai
+let source = draft_query("{ product { title } }");
+let request = #{query: source, variables: #{id: "A"}};
+[source, validate_request(request)]
+```
+
+```json
+["query($id: ID!) { product(id: $id) { title } }", []]
+```
+
+Existing arguments, aliases, variables and fragments are preserved. If you repeat a field at the same response path, MockQL fills missing arguments from other occurrences, including optional arguments, and reuses generated variables. Conflicting values remain errors. For example, `draft_query("{ product { title } product { __typename } }")` uses one `$id`. Arguments added to a shared fragment apply everywhere you spread it. Use separate aliases and fragments for independent lookups. Read the generated variable names before supplying values. A composite field with no selection gets `{ __typename }`. Replace that placeholder with the fields you need. The helper throws if the result is invalid or too large, or the document contains a mutation, subscription or multiple operations.
+
+### Draft a query from keywords
+
+Pass a phrase, 1–4 clues or an exact `Owner.field` to `query_examples`. Word order helps identify relationships. Exact coordinates are case sensitive. For a known path, try `query_examples(["Query.repository", "Repository.forks", "Repository.name"])`. When the exact coordinates form one path ending at a leaf, MockQL tries to include them in one draft. For independent roots or disconnected fields, check each suggestion separately. MockQL ignores invalid or deprecated coordinates. If other clues still match, a draft can omit the invalid coordinate. Check the entire selection before you execute it.
+
+You get up to three maps with a `coordinate` and a complete `query` string. Each query passes local validation against the full schema. This helper never executes a query or proposes a mutation. It returns `[]` when it cannot find a usable query path.
+
+```rhai
+query_examples("repository forks name")
+```
+
+On GitHub, the first proposal selects `Repository.name` through `repository → forks → nodes`. Supply values for `$owner` and `$name`. Add pagination if you need it. The exact coordinate `Repository.name` by itself can also lead through `node(id:)`, so include the relationship when it matters.
+
+A filter name between the relationship and the result can request an argument, including a member of an input object. For example, suppose `orders(status: Status, first: Int)` returns a list of `Order` objects with `code` and `total` fields.
+
+```rhai
+query_examples("orders status total")
+```
+
+The draft makes the variable required so that leaving it out cannot silently drop the requested filter.
+
+```graphql
+query($status_1: Status!) { orders(status: $status_1) { total } }
+```
+
+Supply a value for every variable the draft declares. If you want to pass `null` to an optional argument, use a nullable declaration in your own query. You can pass it to `draft_query` to complete other required arguments.
+
+For an exact path with a few keywords, try `query_examples(["Query.orders", "code and total by status"])`. The word `by` marks `status` as a filter. When a word is both an argument and an output, use an exact coordinate such as `Order.code` for the output.
+
+For several outputs, try `query_examples("show code and total for orders with status set")`. A compact form such as `query_examples("orders status first code total")` can bind two filters on the same path. For nested fields, put each filter after its relationship. For one- or two-letter filters, include the field that accepts the filter and use the exact spelling. When a word could name an output or a filter, check the alternatives. The helper tries up to four named relationships and two filters within six field or filter names. Use actual identifiers when possible. It can also recognize some names written with spaces, such as `recent orders` for `recentOrders`.
+
+If the enum has a `SHIPPED` value, `query_examples("orders SHIPPED total")` can put it directly in the argument. Always check the selected path, variable names and types. A draft can omit requested fields or use `__typename` for a composite result. Edit it and call `validate_request` with the actual values before relying on it.
+
 ## Operation validation
 
-`validate(source)` returns a list of errors or `[]` for a valid operation. `parse(source)` runs the same checks and returns a document or throws a detailed error. Neither function sends the operation to the server.
+`validate(source)` returns a list of errors or `[]` for a valid operation. `parse(source)` runs the same checks and returns a document or throws a detailed error. Neither function sends the operation to the server. When editing a query string in Rhai, `source.replace(old, new)` changes it in place. Then call `validate(source)`. Assigning the return value of `replace` loses the string.
 
 ```rhai
 validate(`{ film(filmID: "1") { title } }`)  // []
@@ -376,7 +465,7 @@ print("First five fields");
 describe_type("Film", #{limit: 5}).fields
 ```
 
-Scripts cannot import files or choose a network destination. `--timeout` applies to introspection and live requests. Live requests also share the script's five-second deadline. `search` shows the active script limits.
+Scripts cannot import files or choose a network destination. `--timeout` applies to introspection and live requests. Live requests also share the script's five-second deadline. Call `search` with `{}` to see the active script limits.
 
 | Resource | Limit |
 | --- | --- |
@@ -384,4 +473,4 @@ Scripts cannot import files or choose a network destination. `--timeout` applies
 | Call depth | Debug builds allow 8 calls and release builds allow 64. Closures count toward the limit. |
 | `visit` | 100,000 traversal events per call. GraphQL.js-style AST paths allow 128 steps, including array indices. |
 | `print` | 64 KiB of captured output. |
-| MCP response | The result and logs share a 32 KiB limit. Larger responses produce an error instead of a partial result. `.extract(offset, count)` returns a page of results. |
+| MCP response | The result and logs share a 40 KiB limit. Larger responses produce an error instead of a partial result. `.extract(offset, count)` returns a page of results. |

@@ -27,6 +27,7 @@ use apollo_compiler::{ExecutableDocument, Node, Schema};
 use rhai::Dynamic;
 use rhai::Engine;
 use rhai::EvalAltResult;
+use rhai::Scope;
 use rhai::packages::{Package, StandardPackage};
 use serde_json::Value;
 use std::rc::Rc;
@@ -75,11 +76,21 @@ impl ScriptRuntime {
 
   /// Evaluate a script with a fresh scope, log buffer and execution budget.
   pub fn execute(&mut self, code: &str) -> ScriptOutput {
+    self.evaluate(code, &mut Scope::new())
+  }
+
+  /// Run the registered `slice_schema` with one or more questions bound as data.
+  pub fn slice_schema(&mut self, queries: Vec<String>) -> ScriptOutput {
+    let query: rhai::Array = queries.into_iter().map(Dynamic::from).collect();
+    self.evaluate("slice_schema(query)", Scope::new().push_constant("query", query))
+  }
+
+  fn evaluate(&mut self, code: &str, scope: &mut Scope<'_>) -> ScriptOutput {
     let logs = logs::capture(&mut self.engine);
     self.context.deadline.set(Instant::now() + Duration::from_secs(5));
     let result = self
       .engine
-      .eval::<Dynamic>(code)
+      .eval_with_scope::<Dynamic>(scope, code)
       .and_then(|mut value| {
         // Native results are opaque to Rhai's size checks until expanded into maps.
         // Once over budget, stop expanding: the size check below rejects the whole output.
@@ -100,6 +111,9 @@ impl ScriptRuntime {
         let hint = match inner {
           EvalAltResult::ErrorFunctionNotFound(signature, _) => function_hint(signature).map(str::to_owned),
           EvalAltResult::ErrorDotExpr(message, _) => property_hint(message),
+          EvalAltResult::ErrorParsing(..) if code.contains("inspect_schema(") => Some(
+            r#"Return the inspect_schema map directly. To match output field names beyond its limit, try get_fields_by_pattern("User", ["name", "role"]).map(|f| f.signature)"#.into(),
+          ),
           _ => None,
         };
         if let Some(hint) = hint {
@@ -131,6 +145,9 @@ impl ScriptRuntime {
 fn function_hint(signature: &str) -> Option<&'static str> {
   let (name, _) = signature.split_once(" (")?;
   match name {
+    "validate" if signature == "validate (())" => Some(
+      "validate expects a GraphQL string. Rhai replace changes a string in place. Use q.replace(old, new) then validate(q) without reassigning q.",
+    ),
     "get_fields" => Some("Pass a type or its exact name: get_fields(\"User\").map(|f| f.signature)"),
     "get_input_types" => Some(
       "Pass a field, directive, argument or input field definition: get_input_types(resolve_schema_coordinate(\"Query.search\")).map(|t| t.name)",
@@ -142,7 +159,9 @@ fn function_hint(signature: &str) -> Option<&'static str> {
     "get_enum_values" => {
       Some("get_enum_values is not registered; use get_values(get_type(\"Status\")).map(|v| v.value)")
     }
-    "to_lowercase" => Some("to_lowercase is not registered; use to_lower(): \"ABC\".to_lower()"),
+    "to_lowercase" | "toLowerCase" | "toLower" => Some(r#"Use "ABC".to_lower()"#),
+    "startsWith" => Some(r#"Use "User.name".starts_with("User.")"#),
+    "slice" => Some("For arrays use .extract(offset, count), e.g. hits.extract(0, 5)"),
     _ => None,
   }
 }
@@ -179,8 +198,11 @@ fn property_hint(message: &str) -> Option<String> {
     };
   }
   match (type_name, property) {
+    ("array", "length") => Some("Use .len() for the array length.".into()),
     ("array", "hits") => Some("Arrays have no .hits. If this came from search_schema: search_schema returns an array, so map it directly, e.g. hits.map(|h| h.coordinate).".into()),
-    ("string", "signature") => Some("Strings have no .signature. If this came from describe_type(...).fields, each item is already a string; for field objects use get_fields(\"User\").map(|f| f.signature).".into()),
+    ("string", "name" | "signature") => Some(format!(
+      "If you're reading .fields from inspect_schema or describe_type, each item is already a string containing the field signature. Try get_fields(\"User\").map(|f| f.{property})."
+    )),
     ("SearchResult", "owner") => Some("Use hit.coordinate for the qualified name, e.g. User.email for a field.".into()),
     ("Type", _) => Some("Use t.named_type for the name, t.text for the full type, or t.is_list, t.is_non_null and t.type_kind for its shape.".into()),
     ("FieldDefinition", "definition") => {

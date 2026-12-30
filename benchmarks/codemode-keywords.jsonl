@@ -1,0 +1,460 @@
+{"id":"ta-s01","schemaId":"shopify","query":"shipment ETA","mustInclude":["Fulfillment.estimatedDeliveryAt"],"group":"hidden-a","distinct":true}
+{"id":"ta-s02","schemaId":"shopify","query":"product SEO","mustInclude":["Product.seo","SEO.title","SEO.description"],"group":"hidden-a","distinct":true}
+{"id":"ta-s03","schemaId":"shopify","query":"shop timezone","mustInclude":["Shop.ianaTimezone"],"group":"hidden-a","distinct":true}
+{"id":"ta-s04","schemaId":"shopify","query":"gift card balance","mustInclude":["GiftCard.balance","MoneyV2.amount"],"group":"hidden-a","distinct":true}
+{"id":"ta-s05","schemaId":"shopify","query":"abandoned checkout recovery links","mustInclude":["AbandonedCheckout.abandonedCheckoutUrl"],"group":"hidden-a","distinct":true}
+{"id":"ta-s06","schemaId":"shopify","query":"customer spend","mustInclude":["Customer.amountSpent","MoneyV2.amount"],"group":"hidden-a","distinct":true}
+{"id":"ta-s07","schemaId":"shopify","query":"return reasons","mustInclude":["Return.returnLineItems","ReturnLineItemType.returnReason"],"group":"hidden-a","distinct":true}
+{"id":"ta-s08","schemaId":"shopify","query":"collection rules","mustInclude":["Collection.ruleSet","CollectionRuleSet.rules","CollectionRule.column","CollectionRule.relation","CollectionRule.condition"],"group":"hidden-a","distinct":true}
+{"id":"ta-s09","schemaId":"shopify","query":"subscription billing cadence","mustInclude":["SubscriptionContract.billingPolicy","SubscriptionBillingPolicy.interval","SubscriptionBillingPolicy.intervalCount"],"group":"hidden-a","distinct":true}
+{"id":"ta-s10","schemaId":"shopify","query":"dispute deadline","mustInclude":["ShopifyPaymentsDispute.evidenceDueBy"],"group":"hidden-a","distinct":true}
+{"id":"ta-s11","schemaId":"shopify","query":"order coupons","mustInclude":["Order.discountCodes"],"group":"hidden-a","distinct":true}
+{"id":"ta-s12","schemaId":"shopify","query":"invoice link","mustInclude":["DraftOrder.invoiceUrl"],"group":"hidden-a","distinct":true}
+{"id":"ta-s13","schemaId":"shopify","query":"order tracking numbers and carriers","mustInclude":["Fulfillment.trackingInfo","FulfillmentTrackingInfo.number","FulfillmentTrackingInfo.company"],"group":"hidden-a","distinct":true}
+{"id":"ta-s14","schemaId":"shopify","query":"order shipping ZIP","mustInclude":["Order.shippingAddress","MailingAddress.zip"],"group":"hidden-a","distinct":true}
+{"id":"ta-s15","schemaId":"shopify","query":"order tax after refunds","mustInclude":["Order.currentTotalTaxSet","MoneyV2.amount"],"group":"hidden-a","distinct":true}
+{"id":"ta-s16","schemaId":"shopify","query":"order fraud recommendation","mustInclude":["Order.risk","OrderRiskSummary.recommendation"],"group":"hidden-a","distinct":true}
+{"id":"ta-s17","schemaId":"shopify","query":"unfulfilled quantities by order line SKU","mustInclude":["LineItem.sku","LineItem.unfulfilledQuantity"],"group":"hidden-a","distinct":true}
+{"id":"ta-s18","schemaId":"shopify","query":"five newest paid order numbers","mustInclude":["QueryRoot.orders(query:)","QueryRoot.orders(sortKey:)","Order.number"],"group":"hidden-a","distinct":true}
+{"id":"ta-s19","schemaId":"shopify","query":"order installment due dates","mustInclude":["Order.paymentTerms","PaymentTerms.paymentSchedules","PaymentSchedule.dueAt"],"group":"hidden-a","distinct":true}
+{"id":"ta-s20","schemaId":"shopify","query":"refund staff name","mustInclude":["Refund.staffMember","StaffMember.name"],"group":"hidden-a","distinct":true}
+{"id":"ta-s21","schemaId":"shopify","query":"refunded SKUs and restock status","mustInclude":["RefundLineItem.lineItem","LineItem.sku","RefundLineItem.restocked"],"group":"hidden-a","distinct":true}
+{"id":"ta-s22","schemaId":"shopify","query":"customer SMS consent","mustInclude":["Customer.defaultPhoneNumber","CustomerPhoneNumber.marketingState"],"group":"hidden-a","distinct":true}
+{"id":"ta-s23","schemaId":"shopify","query":"customer name by email","mustInclude":["Customer.displayName"],"group":"hidden-a","distinct":true}
+{"id":"ta-s24","schemaId":"shopify","query":"customer store credit by currency","mustInclude":["Customer.storeCreditAccounts","StoreCreditAccount.balance","MoneyV2.currencyCode"],"group":"hidden-a","distinct":true}
+{"id":"ta-s25","schemaId":"shopify","query":"company primary contact email","mustInclude":["Company.mainContact","CompanyContact.customer","CustomerEmailAddress.emailAddress"],"group":"hidden-a","distinct":true}
+{"id":"ta-s26","schemaId":"shopify","query":"B2B location tax registration number","mustInclude":["CompanyLocation.taxSettings","CompanyLocationTaxSettings.taxRegistrationId"],"group":"hidden-a","distinct":true}
+{"id":"ta-s27","schemaId":"shopify","query":"SKU to barcode","mustInclude":["ProductVariant.barcode"],"group":"hidden-a","distinct":true}
+{"id":"ta-s28","schemaId":"shopify","query":"Canadian variant price","mustInclude":["ProductVariant.contextualPricing(context:)","ProductVariantContextualPricing.price"],"group":"hidden-a","distinct":true}
+{"id":"ta-s29","schemaId":"shopify","query":"variant weight with units","mustInclude":["InventoryItem.measurement","InventoryItemMeasurement.weight","Weight.value","Weight.unit"],"group":"hidden-a","distinct":true}
+{"id":"ta-s30","schemaId":"shopify","query":"available stock by warehouse for item","mustInclude":["InventoryLevel.quantities(names:)","InventoryQuantity.quantity","Location.name"],"group":"hidden-a","distinct":true}
+{"id":"ta-s31","schemaId":"shopify","query":"inventory transfer origin and destination","mustInclude":["InventoryTransfer.origin","InventoryTransfer.destination","LocationSnapshot.name"],"group":"hidden-a","distinct":true}
+{"id":"ta-s32","schemaId":"shopify","query":"collection top three bestsellers","mustInclude":["Collection.products(sortKey:)","Product.title"],"group":"hidden-a","distinct":true}
+{"id":"ta-s33","schemaId":"shopify","query":"product care instructions metafield","mustInclude":["Product.metafield(key:)","Metafield.value"],"group":"hidden-a","distinct":true}
+{"id":"ta-s34","schemaId":"shopify","query":"product gallery alt text","mustInclude":["Product.media","Media.alt"],"group":"hidden-a","distinct":true}
+{"id":"ta-s35","schemaId":"shopify","query":"product title by handle","mustInclude":["Product.title"],"group":"hidden-a","distinct":true}
+{"id":"ta-s36","schemaId":"shopify","query":"original order number for subscription","mustInclude":["SubscriptionContract.originOrder","Order.number"],"group":"hidden-a","distinct":true}
+{"id":"ta-s37","schemaId":"shopify","query":"reason codes for fulfillment holds","mustInclude":["FulfillmentOrder.fulfillmentHolds","FulfillmentHold.reason"],"group":"hidden-a","distinct":true}
+{"id":"ta-s38","schemaId":"shopify","query":"published language codes","mustInclude":["QueryRoot.shopLocales(published:)","ShopLocale.locale"],"group":"hidden-a","distinct":true}
+{"id":"ta-s39","schemaId":"shopify","query":"outdated French translations","mustInclude":["TranslatableResource.translations(locale:)","TranslatableResource.translations(outdated:)","Translation.key","Translation.value"],"group":"hidden-a","distinct":true}
+{"id":"ta-s40","schemaId":"shopify","query":"is this store on Shopify Plus","mustInclude":["Shop.plan","ShopPlan.shopifyPlus"],"group":"hidden-a","distinct":true}
+{"id":"ta-s41","schemaId":"shopify","query":"app permissions","mustInclude":["AppInstallation.accessScopes","AccessScope.handle"],"group":"hidden-a","distinct":true}
+{"id":"ta-s42","schemaId":"shopify","query":"fixed price list rates by SKU","mustInclude":["PriceList.prices(originType:)","PriceListPrice.price","ProductVariant.sku"],"group":"hidden-a","distinct":true}
+{"id":"ta-s43","schemaId":"shopify","query":"webhook URLs for paid orders","mustInclude":["QueryRoot.webhookSubscriptions(topics:)","WebhookSubscription.uri"],"group":"hidden-a","distinct":true}
+{"id":"ta-s44","schemaId":"shopify","query":"article writer and parent blog title","mustInclude":["Article.author","ArticleAuthor.name","Article.blog","Blog.title"],"group":"hidden-a","distinct":true}
+{"id":"ta-s45","schemaId":"shopify","query":"top menu labels and links","mustInclude":["Menu.items","MenuItem.title","MenuItem.url"],"group":"hidden-a","distinct":true}
+{"id":"ta-s46","schemaId":"shopify","query":"theme file sizes by filename","mustInclude":["OnlineStoreTheme.files","OnlineStoreThemeFile.filename","OnlineStoreThemeFile.size"],"group":"hidden-a","distinct":true}
+{"id":"ta-s47","schemaId":"shopify","query":"payout frequency","mustInclude":["ShopifyPaymentsAccount.payoutSchedule","ShopifyPaymentsPayoutSchedule.interval"],"group":"hidden-a","distinct":true}
+{"id":"ta-s48","schemaId":"shopify","query":"BOGO coupon expiration by code","mustInclude":["QueryRoot.codeDiscountNodeByCode(code:)","DiscountCodeBxgy.endsAt"],"group":"hidden-a","distinct":true}
+{"id":"ta-s49","schemaId":"shopify","query":"how many archived products","mustInclude":["QueryRoot.productsCount(query:)","Count.count"],"group":"hidden-a","distinct":true}
+{"id":"ta-s50","schemaId":"shopify","query":"pickup instructions","mustInclude":["Location.localPickupSettingsV2","DeliveryLocalPickupSettings.instructions"],"group":"hidden-a","distinct":true}
+{"id":"ta-l01","schemaId":"linear","query":"priority codes","mustInclude":["IssuePriorityValue.priority","IssuePriorityValue.label"],"group":"hidden-a","distinct":true}
+{"id":"ta-l02","schemaId":"linear","query":"ticket assignee","mustInclude":["Issue.assignee","User.name"],"group":"hidden-a","distinct":false}
+{"id":"ta-l03","schemaId":"linear","query":"sprint dates","mustInclude":["Cycle.startsAt","Cycle.endsAt"],"group":"hidden-a","distinct":true}
+{"id":"ta-l04","schemaId":"linear","query":"project health","mustInclude":["Project.health"],"group":"hidden-a","distinct":true}
+{"id":"ta-l05","schemaId":"linear","query":"team timezone","mustInclude":["Team.timezone"],"group":"hidden-a","distinct":true}
+{"id":"ta-l06","schemaId":"linear","query":"issue subscribers","mustInclude":["Issue.subscribers","User.name"],"group":"hidden-a","distinct":false}
+{"id":"ta-l07","schemaId":"linear","query":"release SHA","mustInclude":["Release.commitSha"],"group":"hidden-a","distinct":true}
+{"id":"ta-l08","schemaId":"linear","query":"milestone progress","mustInclude":["ProjectMilestone.progress"],"group":"hidden-a","distinct":true}
+{"id":"ta-l09","schemaId":"linear","query":"webhook events","mustInclude":["Webhook.resourceTypes"],"group":"hidden-a","distinct":true}
+{"id":"ta-l10","schemaId":"linear","query":"customer tier","mustInclude":["Customer.tier","CustomerTier.displayName"],"group":"hidden-a","distinct":true}
+{"id":"ta-l11","schemaId":"linear","query":"document author","mustInclude":["Document.creator","User.name"],"group":"hidden-a","distinct":false}
+{"id":"ta-l12","schemaId":"linear","query":"initiative owner","mustInclude":["Initiative.owner","User.name"],"group":"hidden-a","distinct":true}
+{"id":"ta-l13","schemaId":"linear","query":"parent ticket key and title","mustInclude":["Issue.parent","Issue.identifier","Issue.title"],"group":"hidden-a","distinct":true}
+{"id":"ta-l14","schemaId":"linear","query":"subtask titles and workflow states","mustInclude":["Issue.children","Issue.title","Issue.state","WorkflowState.name"],"group":"hidden-a","distinct":true}
+{"id":"ta-l15","schemaId":"linear","query":"ticket SLA deadline","mustInclude":["Issue.slaBreachesAt"],"group":"hidden-a","distinct":false}
+{"id":"ta-l16","schemaId":"linear","query":"suggested issue branch","mustInclude":["Issue.branchName"],"group":"hidden-a","distinct":true}
+{"id":"ta-l17","schemaId":"linear","query":"ticket URL from Git branch","mustInclude":["Query.issueVcsBranchSearch(branchName:)","Issue.url"],"group":"hidden-a","distinct":true}
+{"id":"ta-l18","schemaId":"linear","query":"ticket keys linked to attachment URL","mustInclude":["Query.attachmentsForURL(url:)","Attachment.issue","Issue.identifier"],"group":"hidden-a","distinct":true}
+{"id":"ta-l19","schemaId":"linear","query":"ticket reassignment history","mustInclude":["Issue.history","IssueHistory.fromAssignee","IssueHistory.toAssignee"],"group":"hidden-a","distinct":true}
+{"id":"ta-l20","schemaId":"linear","query":"issue label colors","mustInclude":["Issue.labels","IssueLabel.name","IssueLabel.color"],"group":"hidden-a","distinct":true}
+{"id":"ta-l21","schemaId":"linear","query":"my urgent ticket titles and deadlines","mustInclude":["Issue.title","Issue.dueDate"],"group":"hidden-a","distinct":true}
+{"id":"ta-l22","schemaId":"linear","query":"unassigned ticket URLs tagged Bug","mustInclude":["Query.issues(filter:)","Issue.url"],"group":"hidden-a","distinct":true}
+{"id":"ta-l23","schemaId":"linear","query":"blocked tickets with deadlines earliest first","mustInclude":["Query.issues(filter:)","Query.issues(sort:)","Issue.dueDate"],"group":"hidden-a","distinct":true}
+{"id":"ta-l24","schemaId":"linear","query":"who handles team triage now","mustInclude":["Team.triageResponsibility","TriageResponsibility.currentUser","User.name"],"group":"hidden-a","distinct":true}
+{"id":"ta-l25","schemaId":"linear","query":"default team status for new tickets","mustInclude":["Team.defaultIssueState","WorkflowState.name"],"group":"hidden-a","distinct":true}
+{"id":"ta-l26","schemaId":"linear","query":"current sprint progress","mustInclude":["Team.activeCycle","Cycle.progress"],"group":"hidden-a","distinct":true}
+{"id":"ta-l27","schemaId":"linear","query":"unfinished issue titles at cycle close","mustInclude":["Cycle.uncompletedIssuesUponClose","Issue.title"],"group":"hidden-a","distinct":true}
+{"id":"ta-l28","schemaId":"linear","query":"team roster including suspended users","mustInclude":["Team.members(includeDisabled:)","User.name"],"group":"hidden-a","distinct":true}
+{"id":"ta-l29","schemaId":"linear","query":"parent team name and key","mustInclude":["Team.parent","Team.name","Team.key"],"group":"hidden-a","distinct":true}
+{"id":"ta-l30","schemaId":"linear","query":"latest project update text and author","mustInclude":["Project.lastUpdate","ProjectUpdate.body","ProjectUpdate.user"],"group":"hidden-a","distinct":true}
+{"id":"ta-l31","schemaId":"linear","query":"project milestone deadlines","mustInclude":["Project.projectMilestones","ProjectMilestone.name","ProjectMilestone.targetDate"],"group":"hidden-a","distinct":true}
+{"id":"ta-l32","schemaId":"linear","query":"at risk projects and lead emails","mustInclude":["Query.projects(filter:)","Project.name","Project.lead","User.email"],"group":"hidden-a","distinct":true}
+{"id":"ta-l33","schemaId":"linear","query":"initiative project names excluding subinitiatives","mustInclude":["Initiative.projects(includeSubInitiatives:)","Project.name"],"group":"hidden-a","distinct":true}
+{"id":"ta-l34","schemaId":"linear","query":"who resolved comment and when","mustInclude":["Comment.resolvingUser","Comment.resolvedAt"],"group":"hidden-a","distinct":true}
+{"id":"ta-l35","schemaId":"linear","query":"comment reactions by user","mustInclude":["Comment.reactions","Reaction.emoji","Reaction.user"],"group":"hidden-a","distinct":true}
+{"id":"ta-l36","schemaId":"linear","query":"issue titles created from comment","mustInclude":["Comment.createdIssues","Issue.title"],"group":"hidden-a","distinct":true}
+{"id":"ta-l37","schemaId":"linear","query":"document parent project","mustInclude":["Document.project","Project.name"],"group":"hidden-a","distinct":true}
+{"id":"ta-l38","schemaId":"linear","query":"onboarding doc links including archived","mustInclude":["Query.searchDocuments(term:)","Query.searchDocuments(includeArchived:)","DocumentSearchResult.url"],"group":"hidden-a","distinct":true}
+{"id":"ta-l39","schemaId":"linear","query":"ticket titles from customer requests","mustInclude":["CustomerNeed.issue","Issue.title"],"group":"hidden-a","distinct":true}
+{"id":"ta-l40","schemaId":"linear","query":"customer account owner and annual revenue","mustInclude":["Customer.owner","Customer.revenue"],"group":"hidden-a","distinct":true}
+{"id":"ta-l41","schemaId":"linear","query":"release pipeline stage names and positions","mustInclude":["ReleasePipeline.stages","ReleaseStage.name","ReleaseStage.position"],"group":"hidden-a","distinct":true}
+{"id":"ta-l42","schemaId":"linear","query":"release ticket count including archived","mustInclude":["Release.issueCount","Release.issueCount(includeArchived:)"],"group":"hidden-a","distinct":true}
+{"id":"ta-l43","schemaId":"linear","query":"ticket release versions","mustInclude":["Issue.releases","Release.version"],"group":"hidden-a","distinct":true}
+{"id":"ta-l44","schemaId":"linear","query":"document last editor email","mustInclude":["Document.updatedBy","User.email"],"group":"hidden-a","distinct":true}
+{"id":"ta-l45","schemaId":"linear","query":"workspace SAML and SCIM enabled","mustInclude":["Organization.samlEnabled","Organization.scimEnabled"],"group":"hidden-a","distinct":true}
+{"id":"ta-l46","schemaId":"linear","query":"invite emails and expiry","mustInclude":["OrganizationInvite.email","OrganizationInvite.expiresAt"],"group":"hidden-a","distinct":true}
+{"id":"ta-l47","schemaId":"linear","query":"active workspace admin emails","mustInclude":["Query.users(filter:)","User.email"],"group":"hidden-a","distinct":true}
+{"id":"ta-l48","schemaId":"linear","query":"remaining API quota and reset times","mustInclude":["RateLimitPayload.limits","RateLimitResultPayload.remainingAmount","RateLimitResultPayload.reset"],"group":"hidden-a","distinct":true}
+{"id":"ta-l49","schemaId":"linear","query":"my team names and keys","mustInclude":["Team.name","Team.key"],"group":"hidden-a","distinct":true}
+{"id":"ta-l50","schemaId":"linear","query":"template creator and last use date","mustInclude":["Template.creator","Template.lastAppliedAt"],"group":"hidden-a","distinct":true}
+{"id":"B001","schemaId":"gitlab","query":"last successful deployment time per environment","mustInclude":["Project.environments","Environment.lastDeployment(status:)","Deployment.finishedAt"],"group":"hidden-b","distinct":true}
+{"id":"B002","schemaId":"gitlab","query":"MR lines added and removed","mustInclude":["MergeRequest.diffStatsSummary","DiffStatsSummary.additions","DiffStatsSummary.deletions"],"group":"hidden-b","distinct":true}
+{"id":"B003","schemaId":"gitlab","query":"direct group membership expiry dates","mustInclude":["Group.groupMembers(relations:)","GroupMember.expiresAt"],"group":"hidden-b","distinct":true}
+{"id":"B004","schemaId":"gitlab","query":"titles of issues blocking this issue","mustInclude":["Issue.blockedByIssues","Issue.title"],"group":"hidden-b","distinct":true}
+{"id":"B005","schemaId":"github","query":"my monthly sponsorship amount for developer","mustInclude":["User.sponsorshipForViewerAsSponsor","Sponsorship.tier","SponsorsTier.monthlyPriceInDollars"],"group":"hidden-b","distinct":true}
+{"id":"B006","schemaId":"gitlab","query":"monthly CI minutes for namespace","mustInclude":["Query.ciMinutesUsage(namespaceId:)","CiMinutesNamespaceMonthlyUsage.month","CiMinutesNamespaceMonthlyUsage.minutes"],"group":"hidden-b","distinct":true}
+{"id":"B007","schemaId":"gitlab","query":"my starred Python projects","mustInclude":["CurrentUser.starredProjects(programmingLanguageName:)","Project.fullPath"],"group":"hidden-b","distinct":true}
+{"id":"B008","schemaId":"gitlab","query":"latest Terraform state serial by name","mustInclude":["Project.terraformState(name:)","TerraformState.latestVersion","TerraformStateVersion.serial"],"group":"hidden-b","distinct":true}
+{"id":"B009","schemaId":"github","query":"PR positions in merge queue","mustInclude":["Repository.mergeQueue","MergeQueueEntry.position","MergeQueueEntry.pullRequest"],"group":"hidden-b","distinct":true}
+{"id":"B010","schemaId":"github","query":"first patched versions for pip package","mustInclude":["Query.securityVulnerabilities(ecosystem:)","Query.securityVulnerabilities(package:)","SecurityVulnerability.firstPatchedVersion","SecurityAdvisoryPackageVersion.identifier"],"group":"hidden-b","distinct":true}
+{"id":"B011","schemaId":"github","query":"org enforces 2FA","mustInclude":["Organization.requiresTwoFactorAuthentication"],"group":"hidden-b","distinct":true}
+{"id":"B012","schemaId":"gitlab","query":"issue weight","mustInclude":["Issue.weight"],"group":"hidden-b","distinct":true}
+{"id":"B013","schemaId":"gitlab","query":"runner tags","mustInclude":["Query.runner","CiRunner.tagList"],"group":"hidden-b","distinct":false}
+{"id":"B014","schemaId":"github","query":"files changed in pull request","mustInclude":["PullRequest.files","PullRequestChangedFile.path"],"group":"hidden-b","distinct":true}
+{"id":"B015","schemaId":"gitlab","query":"failed jobs in pipeline","mustInclude":["Pipeline.jobs(statuses:)","CiJob.name"],"group":"hidden-b","distinct":true}
+{"id":"B016","schemaId":"github","query":"accepted answer authors in discussions","mustInclude":["Repository.discussions(answered:)","Discussion.answer","DiscussionComment.author"],"group":"hidden-b","distinct":true}
+{"id":"B017","schemaId":"github","query":"my SSH key fingerprints","mustInclude":["Query.viewer","User.publicKeys","PublicKey.fingerprint"],"group":"hidden-b","distinct":true}
+{"id":"B018","schemaId":"gitlab","query":"default branch","mustInclude":["Project.repository","Repository.rootRef"],"group":"hidden-b","distinct":true}
+{"id":"B019","schemaId":"github","query":"latest release notes","mustInclude":["Repository.latestRelease","Release.description"],"group":"hidden-b","distinct":false}
+{"id":"B020","schemaId":"gitlab","query":"group project paths with code coverage","mustInclude":["Group.projects(hasCodeCoverage:)","Project.fullPath"],"group":"hidden-b","distinct":true}
+{"id":"B021","schemaId":"github","query":"sponsorship tiers","mustInclude":["User.sponsorsListing","SponsorsListing.tiers","SponsorsTier.name"],"group":"hidden-b","distinct":true}
+{"id":"B022","schemaId":"github","query":"marketplace apps offering free trials","mustInclude":["Query.marketplaceListings(withFreeTrialsOnly:)","MarketplaceListing.name"],"group":"hidden-b","distinct":true}
+{"id":"B023","schemaId":"github","query":"PR labels","mustInclude":["PullRequest.labels","Label.name"],"group":"hidden-b","distinct":false}
+{"id":"B024","schemaId":"github","query":"open bug titles by assignee","mustInclude":["Repository.issues(filterBy:)","Issue.title"],"group":"hidden-b","distinct":true}
+{"id":"B025","schemaId":"gitlab","query":"issue board column ticket limits","mustInclude":["Board.lists","BoardList.maxIssueCount"],"group":"hidden-b","distinct":true}
+{"id":"B026","schemaId":"gitlab","query":"vulnerability remediation","mustInclude":["Query.vulnerability","Vulnerability.solution"],"group":"hidden-b","distinct":true}
+{"id":"B027","schemaId":"github","query":"repo bytes by language","mustInclude":["Repository.languages","LanguageEdge.size","Language.name"],"group":"hidden-b","distinct":true}
+{"id":"B028","schemaId":"gitlab","query":"pipeline test failure count","mustInclude":["Pipeline.testReportSummary","TestReportSummary.total","TestReportTotal.failed"],"group":"hidden-b","distinct":true}
+{"id":"B029","schemaId":"gitlab","query":"resolved discussion count on MR","mustInclude":["MergeRequest.resolvedDiscussionsCount"],"group":"hidden-b","distinct":true}
+{"id":"B030","schemaId":"github","query":"contribution heatmap","mustInclude":["ContributionsCollection.contributionCalendar","ContributionCalendarDay.date","ContributionCalendarDay.contributionCount"],"group":"hidden-b","distinct":true}
+{"id":"B031","schemaId":"github","query":"submodule URLs","mustInclude":["Repository.submodules","Submodule.gitUrl"],"group":"hidden-b","distinct":true}
+{"id":"B032","schemaId":"github","query":"teams asked to review PR","mustInclude":["PullRequest.reviewRequests","ReviewRequest.requestedReviewer","Team.name"],"group":"hidden-b","distinct":true}
+{"id":"B033","schemaId":"gitlab","query":"remaining MR approvals","mustInclude":["MergeRequest.approvalsLeft"],"group":"hidden-b","distinct":true}
+{"id":"B034","schemaId":"github","query":"thumbs up per issue comment","mustInclude":["IssueComment.reactions","IssueComment.reactions(content:)","ReactionConnection.totalCount"],"group":"hidden-b","distinct":true}
+{"id":"B035","schemaId":"github","query":"release asset downloads by tag","mustInclude":["Repository.release(tagName:)","Release.releaseAssets","ReleaseAsset.downloadCount"],"group":"hidden-b","distinct":true}
+{"id":"B036","schemaId":"gitlab","query":"language percentages","mustInclude":["Project.languages","RepositoryLanguage.name","RepositoryLanguage.share"],"group":"hidden-b","distinct":true}
+{"id":"B037","schemaId":"github","query":"default branch CI verdict","mustInclude":["Repository.defaultBranchRef","Commit.statusCheckRollup","StatusCheckRollup.state"],"group":"hidden-b","distinct":true}
+{"id":"B038","schemaId":"gitlab","query":"MR reviewers","mustInclude":["MergeRequest.reviewers","MergeRequestReviewer.username"],"group":"hidden-b","distinct":false}
+{"id":"B039","schemaId":"gitlab","query":"pipeline coverage","mustInclude":["Pipeline.coverage"],"group":"hidden-b","distinct":true}
+{"id":"B040","schemaId":"gitlab","query":"open confidential issues by label","mustInclude":["Project.issues(state:)","Project.issues(confidential:)","Project.issues(labelName:)","Issue.title"],"group":"hidden-b","distinct":true}
+{"id":"B041","schemaId":"github","query":"related topics","mustInclude":["Topic.relatedTopics","Topic.name"],"group":"hidden-b","distinct":true}
+{"id":"B042","schemaId":"github","query":"CVE aliases for GHSA","mustInclude":["Query.securityAdvisory(ghsaId:)","SecurityAdvisory.identifiers","SecurityAdvisoryIdentifier.value"],"group":"hidden-b","distinct":true}
+{"id":"B043","schemaId":"github","query":"org private repo count","mustInclude":["Organization.repositories(privacy:)","RepositoryConnection.totalCount"],"group":"hidden-b","distinct":true}
+{"id":"B044","schemaId":"gitlab","query":"issue estimated versus logged seconds","mustInclude":["Issue.timeEstimate","Issue.totalTimeSpent"],"group":"hidden-b","distinct":true}
+{"id":"B045","schemaId":"gitlab","query":"open MRs requesting my review","mustInclude":["CurrentUser.reviewRequestedMergeRequests(state:)","MergeRequest.title"],"group":"hidden-b","distinct":true}
+{"id":"B046","schemaId":"github","query":"project board status options","mustInclude":["ProjectV2.field(name:)","ProjectV2SingleSelectField.options","ProjectV2SingleSelectFieldOption.name"],"group":"hidden-b","distinct":true}
+{"id":"B047","schemaId":"github","query":"deployment logs","mustInclude":["Repository.deployments","Deployment.latestStatus","DeploymentStatus.logUrl"],"group":"hidden-b","distinct":true}
+{"id":"B048","schemaId":"gitlab","query":"recent release asset links","mustInclude":["Project.releases","Release.assets","ReleaseAssets.links","ReleaseAssetLink.url"],"group":"hidden-b","distinct":true}
+{"id":"B049","schemaId":"github","query":"license permissions","mustInclude":["Query.license","License.permissions","LicenseRule.label"],"group":"hidden-b","distinct":true}
+{"id":"B050","schemaId":"gitlab","query":"enabled project security scanners","mustInclude":["Project.securityScanners","SecurityScanners.enabled"],"group":"hidden-b","distinct":true}
+{"id":"B051","schemaId":"gitlab","query":"read text file from branch","mustInclude":["Repository.blobs(paths:)","Repository.blobs(ref:)","RepositoryBlob.rawTextBlob"],"group":"hidden-b","distinct":true}
+{"id":"B052","schemaId":"github","query":"git blame authors by line","mustInclude":["Commit.blame(path:)","BlameRange.startingLine","BlameRange.endingLine","Commit.author"],"group":"hidden-b","distinct":true}
+{"id":"B053","schemaId":"gitlab","query":"active group contact emails","mustInclude":["Group.contacts(state:)","CustomerRelationsContact.email"],"group":"hidden-b","distinct":true}
+{"id":"B054","schemaId":"gitlab","query":"job artifacts","mustInclude":["CiJob.artifacts","CiJobArtifact.name"],"group":"hidden-b","distinct":true}
+{"id":"B055","schemaId":"github","query":"immediate subteams by team slug","mustInclude":["Organization.team(slug:)","Team.childTeams","Team.name"],"group":"hidden-b","distinct":true}
+{"id":"B056","schemaId":"gitlab","query":"image digest","mustInclude":["ContainerRepositoryDetails.tagDetails","ContainerRepositoryTagDetails.digest"],"group":"hidden-b","distinct":true}
+{"id":"B057","schemaId":"gitlab","query":"downstream pipeline usernames","mustInclude":["Pipeline.downstream","Pipeline.user","UserCore.username"],"group":"hidden-b","distinct":true}
+{"id":"B058","schemaId":"github","query":"critical vulnerabilities for npm package","mustInclude":["Query.securityVulnerabilities(ecosystem:)","Query.securityVulnerabilities(package:)","Query.securityVulnerabilities(severities:)","SecurityVulnerability.advisory"],"group":"hidden-b","distinct":true}
+{"id":"B059","schemaId":"gitlab","query":"MR head pipeline status","mustInclude":["MergeRequest.headPipeline","Pipeline.status"],"group":"hidden-b","distinct":true}
+{"id":"B060","schemaId":"github","query":"gist filenames","mustInclude":["User.gist","Gist.files","GistFile.name"],"group":"hidden-b","distinct":true}
+{"id":"B061","schemaId":"github","query":"webhook IP ranges","mustInclude":["Query.meta","GitHubMetadata.hookIpAddresses"],"group":"hidden-b","distinct":true}
+{"id":"B062","schemaId":"gitlab","query":"who requested changes on MR","mustInclude":["MergeRequest.changeRequesters","UserCore.username"],"group":"hidden-b","distinct":true}
+{"id":"B063","schemaId":"github","query":"roles of organization members","mustInclude":["Organization.membersWithRole","OrganizationMemberEdge.role"],"group":"hidden-b","distinct":true}
+{"id":"B064","schemaId":"github","query":"issue assignees","mustInclude":["Issue.assignees","User.login"],"group":"hidden-b","distinct":true}
+{"id":"B065","schemaId":"gitlab","query":"severity of acknowledged project alerts","mustInclude":["Project.alertManagementAlerts(statuses:)","AlertManagementAlert.severity"],"group":"hidden-b","distinct":true}
+{"id":"B066","schemaId":"github","query":"milestone deadline and completion percentage","mustInclude":["Repository.milestone","Milestone.dueOn","Milestone.progressPercentage"],"group":"hidden-b","distinct":true}
+{"id":"B067","schemaId":"gitlab","query":"instance version","mustInclude":["Query.metadata","Metadata.version"],"group":"hidden-b","distinct":true}
+{"id":"B068","schemaId":"gitlab","query":"billable headcount","mustInclude":["Group.billableMembersCount"],"group":"hidden-b","distinct":true}
+{"id":"B069","schemaId":"github","query":"repo collaborators","mustInclude":["Repository.collaborators","User.login"],"group":"hidden-b","distinct":false}
+{"id":"B070","schemaId":"github","query":"my starred repos newest first","mustInclude":["Query.viewer","User.starredRepositories","User.starredRepositories(orderBy:)"],"group":"hidden-b","distinct":true}
+{"id":"B071","schemaId":"github","query":"org package downloads by version","mustInclude":["Organization.packages","Package.versions","PackageVersion.statistics","PackageVersionStatistics.downloadsTotalCount"],"group":"hidden-b","distinct":true}
+{"id":"B072","schemaId":"github","query":"organization domains","mustInclude":["Organization.domains","VerifiableDomain.domain"],"group":"hidden-b","distinct":true}
+{"id":"B073","schemaId":"gitlab","query":"active human users matching name","mustInclude":["Query.users(humans:)","Query.users(active:)","Query.users(search:)","UserCore.name"],"group":"hidden-b","distinct":true}
+{"id":"B074","schemaId":"github","query":"API quota","mustInclude":["Query.rateLimit","RateLimit.limit","RateLimit.remaining"],"group":"hidden-b","distinct":true}
+{"id":"B075","schemaId":"github","query":"outside collaborator access levels","mustInclude":["Repository.collaborators(affiliation:)","RepositoryCollaboratorEdge.permission"],"group":"hidden-b","distinct":true}
+{"id":"B076","schemaId":"gitlab","query":"MR links for issue","mustInclude":["Issue.relatedMergeRequests","MergeRequest.webUrl"],"group":"hidden-b","distinct":true}
+{"id":"B077","schemaId":"github","query":"repos pinned on profile","mustInclude":["User.pinnedItems","User.pinnedItems(types:)","Repository.nameWithOwner"],"group":"hidden-b","distinct":true}
+{"id":"B078","schemaId":"github","query":"repo topic names","mustInclude":["Repository.repositoryTopics","RepositoryTopic.topic","Topic.name"],"group":"hidden-b","distinct":true}
+{"id":"B079","schemaId":"gitlab","query":"closed issues count per active milestone","mustInclude":["Project.milestones(state:)","Milestone.stats","MilestoneStats.closedIssuesCount"],"group":"hidden-b","distinct":true}
+{"id":"B080","schemaId":"gitlab","query":"my snoozed todos resume times","mustInclude":["CurrentUser.todos(isSnoozed:)","Todo.snoozedUntil"],"group":"hidden-b","distinct":true}
+{"id":"B081","schemaId":"github","query":"who resolved PR review threads","mustInclude":["PullRequest.reviewThreads","PullRequestReviewThread.resolvedBy"],"group":"hidden-b","distinct":true}
+{"id":"B082","schemaId":"gitlab","query":"active pipeline schedules next run","mustInclude":["Project.pipelineSchedules(status:)","PipelineSchedule.nextRunAt"],"group":"hidden-b","distinct":true}
+{"id":"B083","schemaId":"gitlab","query":"upcoming group iteration deadlines","mustInclude":["Group.iterations(state:)","Iteration.dueDate"],"group":"hidden-b","distinct":true}
+{"id":"B084","schemaId":"gitlab","query":"package file sizes","mustInclude":["PackageDetailsType.packageFiles","PackageFile.size"],"group":"hidden-b","distinct":true}
+{"id":"B085","schemaId":"github","query":"newest public gist links","mustInclude":["User.gists(privacy:)","User.gists(orderBy:)","Gist.url"],"group":"hidden-b","distinct":true}
+{"id":"B086","schemaId":"gitlab","query":"time entries by username and dates","mustInclude":["Query.timelogs(username:)","Query.timelogs(startDate:)","Query.timelogs(endDate:)","Timelog.timeSpent"],"group":"hidden-b","distinct":true}
+{"id":"B087","schemaId":"gitlab","query":"container tag cleanup frequency","mustInclude":["Project.containerTagsExpirationPolicy","ContainerTagsExpirationPolicy.cadence"],"group":"hidden-b","distinct":true}
+{"id":"B088","schemaId":"github","query":"default branch minimum approvals","mustInclude":["Repository.defaultBranchRef","Ref.branchProtectionRule","BranchProtectionRule.requiredApprovingReviewCount"],"group":"hidden-b","distinct":true}
+{"id":"B089","schemaId":"gitlab","query":"production environment external URL","mustInclude":["Project.environment(name:)","Environment.externalUrl"],"group":"hidden-b","distinct":true}
+{"id":"B090","schemaId":"github","query":"issue search match count","mustInclude":["Query.search(query:)","Query.search(type:)","SearchResultItemConnection.issueCount"],"group":"hidden-b","distinct":true}
+{"id":"B091","schemaId":"github","query":"who approved this PR","mustInclude":["PullRequest.reviews","PullRequest.reviews(states:)","PullRequestReview.author"],"group":"hidden-b","distinct":true}
+{"id":"B092","schemaId":"gitlab","query":"job failure message and exit code","mustInclude":["CiJob.failureMessage","CiJob.exitCode"],"group":"hidden-b","distinct":true}
+{"id":"B093","schemaId":"github","query":"commits touching file since date","mustInclude":["Commit.history","Commit.history(path:)","Commit.history(since:)"],"group":"hidden-b","distinct":true}
+{"id":"B094","schemaId":"github","query":"who created annotated tag","mustInclude":["Repository.ref","Ref.target","Tag.tagger","GitActor.name"],"group":"hidden-b","distinct":true}
+{"id":"B095","schemaId":"gitlab","query":"project storage","mustInclude":["Project.statistics","ProjectStatistics.storageSize"],"group":"hidden-b","distinct":true}
+{"id":"B096","schemaId":"gitlab","query":"online project runner descriptions by tag","mustInclude":["Project.runners(status:)","Project.runners(tagList:)","CiRunner.description"],"group":"hidden-b","distinct":true}
+{"id":"B097","schemaId":"gitlab","query":"Maven dependency SPDX identifiers","mustInclude":["Project.dependencies(packageManagers:)","Dependency.licenses","License.spdxIdentifier"],"group":"hidden-b","distinct":true}
+{"id":"B098","schemaId":"gitlab","query":"which audit events get stored","mustInclude":["Query.auditEventDefinitions","AuditEventDefinition.savedToDatabase"],"group":"hidden-b","distinct":true}
+{"id":"B099","schemaId":"github","query":"enterprise owner logins","mustInclude":["EnterpriseOwnerInfo.admins(role:)","User.login"],"group":"hidden-b","distinct":true}
+{"id":"B100","schemaId":"github","query":"fork parent URL","mustInclude":["Repository.parent","Repository.url"],"group":"hidden-b","distinct":true}
+{"id":"single-001","schemaId":"github","query":"repos","mustInclude":["User.repositories"],"group":"single","distinct":true}
+{"id":"single-002","schemaId":"github","query":"followers","mustInclude":["User.followers"],"group":"single","distinct":false}
+{"id":"single-003","schemaId":"github","query":"biography","mustInclude":["User.bio"],"group":"single","distinct":true}
+{"id":"single-004","schemaId":"github","query":"pronouns","mustInclude":["User.pronouns"],"group":"single","distinct":false}
+{"id":"single-005","schemaId":"github","query":"avatar","mustInclude":["User.avatarUrl"],"group":"single","distinct":true}
+{"id":"single-006","schemaId":"github","query":"stars","mustInclude":["Repository.stargazerCount"],"group":"single","distinct":true}
+{"id":"single-007","schemaId":"github","query":"forks","mustInclude":["Repository.forks"],"group":"single","distinct":true}
+{"id":"single-008","schemaId":"github","query":"watchers","mustInclude":["Repository.watchers"],"group":"single","distinct":false}
+{"id":"single-009","schemaId":"github","query":"collaborator","mustInclude":["Repository.collaborators"],"group":"single","distinct":true}
+{"id":"single-010","schemaId":"github","query":"archived","mustInclude":["Repository.isArchived"],"group":"single","distinct":true}
+{"id":"single-011","schemaId":"github","query":"language","mustInclude":["Repository.primaryLanguage"],"group":"single","distinct":true}
+{"id":"single-012","schemaId":"github","query":"wiki","mustInclude":["Repository.hasWikiEnabled"],"group":"single","distinct":true}
+{"id":"single-013","schemaId":"github","query":"submodule","mustInclude":["Repository.submodules"],"group":"single","distinct":true}
+{"id":"single-014","schemaId":"github","query":"assignee","mustInclude":["Issue.assignees"],"group":"single","distinct":true}
+{"id":"single-015","schemaId":"github","query":"upvotes","mustInclude":["Discussion.upvoteCount"],"group":"single","distinct":true}
+{"id":"single-016","schemaId":"github","query":"mergeable","mustInclude":["PullRequest.mergeable"],"group":"single","distinct":false}
+{"id":"single-017","schemaId":"github","query":"review","mustInclude":["PullRequest.reviews"],"group":"single","distinct":true}
+{"id":"single-018","schemaId":"github","query":"2fa","mustInclude":["Organization.requiresTwoFactorAuthentication"],"group":"single","distinct":true}
+{"id":"single-019","schemaId":"github","query":"blame","mustInclude":["Commit.blame"],"group":"single","distinct":false}
+{"id":"single-020","schemaId":"github","query":"cvss","mustInclude":["SecurityAdvisory.cvssSeverities"],"group":"single","distinct":true}
+{"id":"single-021","schemaId":"github","query":"quota","mustInclude":["Query.rateLimit"],"group":"single","distinct":true}
+{"id":"single-022","schemaId":"github","query":"licenses","mustInclude":["Query.licenses"],"group":"single","distinct":false}
+{"id":"single-023","schemaId":"github","query":"prerelease","mustInclude":["Release.isPrerelease"],"group":"single","distinct":false}
+{"id":"single-024","schemaId":"gitlab","query":"mr","mustInclude":["Query.mergeRequest"],"group":"single","distinct":true}
+{"id":"single-025","schemaId":"gitlab","query":"runner","mustInclude":["Query.runner"],"group":"single","distinct":false}
+{"id":"single-026","schemaId":"gitlab","query":"snippets","mustInclude":["Query.snippets"],"group":"single","distinct":false}
+{"id":"single-027","schemaId":"gitlab","query":"timelog","mustInclude":["Query.timelogs"],"group":"single","distinct":false}
+{"id":"single-028","schemaId":"gitlab","query":"vulns","mustInclude":["Query.vulnerabilities"],"group":"single","distinct":true}
+{"id":"single-029","schemaId":"gitlab","query":"audit","mustInclude":["Query.auditEventDefinitions"],"group":"single","distinct":true}
+{"id":"single-030","schemaId":"gitlab","query":"workspaces","mustInclude":["Query.workspaces"],"group":"single","distinct":false}
+{"id":"single-031","schemaId":"gitlab","query":"subgroups","mustInclude":["Group.descendantGroups"],"group":"single","distinct":false}
+{"id":"single-032","schemaId":"gitlab","query":"contacts","mustInclude":["Group.contacts"],"group":"single","distinct":true}
+{"id":"single-033","schemaId":"gitlab","query":"pipeline","mustInclude":["Project.pipeline"],"group":"single","distinct":true}
+{"id":"single-034","schemaId":"gitlab","query":"lfs","mustInclude":["Project.lfsEnabled"],"group":"single","distinct":true}
+{"id":"single-035","schemaId":"gitlab","query":"terraform","mustInclude":["Project.terraformStates"],"group":"single","distinct":true}
+{"id":"single-036","schemaId":"gitlab","query":"registry","mustInclude":["Project.containerRegistryEnabled"],"group":"single","distinct":true}
+{"id":"single-037","schemaId":"gitlab","query":"dependency","mustInclude":["Project.dependencies"],"group":"single","distinct":false}
+{"id":"single-038","schemaId":"gitlab","query":"kanban","mustInclude":["Project.boards"],"group":"single","distinct":true}
+{"id":"single-039","schemaId":"gitlab","query":"iterations","mustInclude":["Project.iterations"],"group":"single","distinct":true}
+{"id":"single-040","schemaId":"gitlab","query":"artifacts","mustInclude":["Pipeline.jobArtifacts"],"group":"single","distinct":true}
+{"id":"single-041","schemaId":"gitlab","query":"coverage","mustInclude":["Pipeline.coverage"],"group":"single","distinct":true}
+{"id":"single-042","schemaId":"gitlab","query":"reviewers","mustInclude":["MergeRequest.reviewers"],"group":"single","distinct":true}
+{"id":"single-043","schemaId":"gitlab","query":"approvers","mustInclude":["MergeRequest.approvedBy"],"group":"single","distinct":true}
+{"id":"single-044","schemaId":"gitlab","query":"conflict","mustInclude":["MergeRequest.conflicts"],"group":"single","distinct":true}
+{"id":"single-045","schemaId":"gitlab","query":"confidentiality","mustInclude":["Issue.confidential"],"group":"single","distinct":true}
+{"id":"single-046","schemaId":"gitlab","query":"branches","mustInclude":["Repository.branchNames"],"group":"single","distinct":true}
+{"id":"single-047","schemaId":"linear","query":"sprints","mustInclude":["Query.cycles"],"group":"single","distinct":true}
+{"id":"single-048","schemaId":"linear","query":"docs","mustInclude":["Query.documents"],"group":"single","distinct":true}
+{"id":"single-049","schemaId":"linear","query":"bookmarks","mustInclude":["Query.favorites"],"group":"single","distinct":false}
+{"id":"single-050","schemaId":"linear","query":"webhooks","mustInclude":["Query.webhooks"],"group":"single","distinct":false}
+{"id":"single-051","schemaId":"linear","query":"milestone","mustInclude":["Query.projectMilestones"],"group":"single","distinct":true}
+{"id":"single-052","schemaId":"linear","query":"initiatives","mustInclude":["Query.initiatives"],"group":"single","distinct":false}
+{"id":"single-053","schemaId":"linear","query":"attachments","mustInclude":["Query.attachments"],"group":"single","distinct":false}
+{"id":"single-054","schemaId":"linear","query":"sla","mustInclude":["Query.slaConfigurations"],"group":"single","distinct":true}
+{"id":"single-055","schemaId":"linear","query":"customers","mustInclude":["Query.customers"],"group":"single","distinct":false}
+{"id":"single-056","schemaId":"linear","query":"priority","mustInclude":["Issue.priority"],"group":"single","distinct":true}
+{"id":"single-057","schemaId":"linear","query":"deadline","mustInclude":["Issue.dueDate"],"group":"single","distinct":true}
+{"id":"single-058","schemaId":"linear","query":"subtasks","mustInclude":["Issue.children"],"group":"single","distinct":true}
+{"id":"single-059","schemaId":"linear","query":"reaction","mustInclude":["Issue.reactions"],"group":"single","distinct":true}
+{"id":"single-060","schemaId":"linear","query":"subscriber","mustInclude":["Issue.subscribers"],"group":"single","distinct":true}
+{"id":"single-061","schemaId":"linear","query":"snooze","mustInclude":["Issue.snoozedUntilAt"],"group":"single","distinct":true}
+{"id":"single-062","schemaId":"linear","query":"estimates","mustInclude":["Issue.estimate"],"group":"single","distinct":true}
+{"id":"single-063","schemaId":"linear","query":"labels","mustInclude":["Issue.labels"],"group":"single","distinct":true}
+{"id":"single-064","schemaId":"linear","query":"health","mustInclude":["Project.health"],"group":"single","distinct":true}
+{"id":"single-065","schemaId":"linear","query":"timezone","mustInclude":["User.timezone"],"group":"single","distinct":true}
+{"id":"single-066","schemaId":"linear","query":"roadmap","mustInclude":["Organization.roadmapEnabled"],"group":"single","distinct":true}
+{"id":"single-067","schemaId":"linear","query":"triage","mustInclude":["Team.triageEnabled"],"group":"single","distinct":true}
+{"id":"single-068","schemaId":"linear","query":"revenue","mustInclude":["Customer.revenue"],"group":"single","distinct":false}
+{"id":"single-069","schemaId":"linear","query":"saml","mustInclude":["Organization.samlEnabled"],"group":"single","distinct":true}
+{"id":"single-070","schemaId":"shopify","query":"catalogues","mustInclude":["QueryRoot.catalogs"],"group":"single","distinct":true}
+{"id":"single-071","schemaId":"shopify","query":"discounts","mustInclude":["QueryRoot.discountNodes"],"group":"single","distinct":true}
+{"id":"single-072","schemaId":"shopify","query":"chargebacks","mustInclude":["QueryRoot.disputes"],"group":"single","distinct":true}
+{"id":"single-073","schemaId":"shopify","query":"warehouses","mustInclude":["QueryRoot.locations"],"group":"single","distinct":true}
+{"id":"single-074","schemaId":"shopify","query":"redirects","mustInclude":["QueryRoot.urlRedirects"],"group":"single","distinct":false}
+{"id":"single-075","schemaId":"shopify","query":"themes","mustInclude":["QueryRoot.themes"],"group":"single","distinct":false}
+{"id":"single-076","schemaId":"shopify","query":"staff","mustInclude":["QueryRoot.staffMembers"],"group":"single","distinct":true}
+{"id":"single-077","schemaId":"shopify","query":"subscriptions","mustInclude":["QueryRoot.subscriptionContracts"],"group":"single","distinct":true}
+{"id":"single-078","schemaId":"shopify","query":"navigation","mustInclude":["QueryRoot.menus"],"group":"single","distinct":false}
+{"id":"single-079","schemaId":"shopify","query":"collections","mustInclude":["QueryRoot.collections"],"group":"single","distinct":false}
+{"id":"single-080","schemaId":"shopify","query":"stock","mustInclude":["Product.totalInventory"],"group":"single","distinct":false}
+{"id":"single-081","schemaId":"shopify","query":"seo","mustInclude":["Product.seo"],"group":"single","distinct":true}
+{"id":"single-082","schemaId":"shopify","query":"variants","mustInclude":["Product.variants"],"group":"single","distinct":true}
+{"id":"single-083","schemaId":"shopify","query":"sku","mustInclude":["ProductVariant.sku"],"group":"single","distinct":true}
+{"id":"single-084","schemaId":"shopify","query":"barcodes","mustInclude":["ProductVariant.barcode"],"group":"single","distinct":true}
+{"id":"single-085","schemaId":"shopify","query":"refunds","mustInclude":["Order.refunds"],"group":"single","distinct":true}
+{"id":"single-086","schemaId":"shopify","query":"coupon","mustInclude":["Order.discountCode"],"group":"single","distinct":true}
+{"id":"single-087","schemaId":"shopify","query":"tracking","mustInclude":["Fulfillment.trackingInfo"],"group":"single","distinct":true}
+{"id":"single-088","schemaId":"shopify","query":"billing","mustInclude":["Order.billingAddress"],"group":"single","distinct":true}
+{"id":"single-089","schemaId":"shopify","query":"invoices","mustInclude":["DraftOrder.invoiceUrl"],"group":"single","distinct":true}
+{"id":"single-090","schemaId":"shopify","query":"currency","mustInclude":["Shop.currencyCode"],"group":"single","distinct":true}
+{"id":"single-091","schemaId":"shopify","query":"policies","mustInclude":["Shop.shopPolicies"],"group":"single","distinct":true}
+{"id":"single-092","schemaId":"shopify","query":"spending","mustInclude":["Customer.amountSpent"],"group":"single","distinct":true}
+{"id":"single-093","schemaId":"singapore","query":"dengue","mustInclude":["Query.allDengueClusters"],"group":"single","distinct":true}
+{"id":"single-094","schemaId":"singapore","query":"clinic","mustInclude":["Query.allClinics"],"group":"single","distinct":false}
+{"id":"single-095","schemaId":"singapore","query":"hawkers","mustInclude":["Query.allHawkerCentres"],"group":"single","distinct":true}
+{"id":"single-096","schemaId":"singapore","query":"mrt","mustInclude":["Area.mrtStations"],"group":"single","distinct":true}
+{"id":"single-097","schemaId":"singapore","query":"parking","mustInclude":["Area.carparks"],"group":"single","distinct":true}
+{"id":"single-098","schemaId":"singapore","query":"weather","mustInclude":["Query.fourDayForecast"],"group":"single","distinct":true}
+{"id":"single-099","schemaId":"singapore","query":"pollution","mustInclude":["Region.airQuality"],"group":"single","distinct":true}
+{"id":"single-100","schemaId":"singapore","query":"cabs","mustInclude":["Query.totalAvailableTaxis"],"group":"single","distinct":true}
+{"id":"blind-github-62","schemaId":"github","query":"remaining rate limit","mustInclude":["Query.rateLimit","RateLimit.remaining"],"group":"literal","pair":1}
+{"id":"blind-github-61","schemaId":"github","query":"API calls left","mustInclude":["Query.rateLimit","RateLimit.remaining"],"group":"paraphrase","pair":1}
+{"id":"blind-github-64","schemaId":"github","query":"my avatar URL","mustInclude":["Query.viewer","User.avatarUrl"],"group":"literal","pair":2}
+{"id":"blind-github-63","schemaId":"github","query":"my profile picture","mustInclude":["Query.viewer","User.avatarUrl"],"group":"paraphrase","pair":2}
+{"id":"blind-github-66","schemaId":"github","query":"my social account URLs","mustInclude":["Query.viewer","User.socialAccounts","User.socialAccounts(first:)","SocialAccount.url"],"group":"literal","pair":3}
+{"id":"blind-github-65","schemaId":"github","query":"my social links","mustInclude":["Query.viewer","User.socialAccounts","User.socialAccounts(first:)","SocialAccount.url"],"group":"paraphrase","pair":3}
+{"id":"blind-github-68","schemaId":"github","query":"user company","mustInclude":["Query.user","Query.user(login:)","User.company"],"group":"literal","pair":4}
+{"id":"blind-github-67","schemaId":"github","query":"developer's employer","mustInclude":["Query.user","Query.user(login:)","User.company"],"group":"paraphrase","pair":4}
+{"id":"blind-github-70","schemaId":"github","query":"user follower logins","mustInclude":["Query.user","Query.user(login:)","User.followers","User.followers(first:)","User.login"],"group":"literal","pair":5}
+{"id":"blind-github-69","schemaId":"github","query":"who follows this developer","mustInclude":["Query.user","Query.user(login:)","User.followers","User.followers(first:)","User.login"],"group":"paraphrase","pair":5}
+{"id":"blind-github-72","schemaId":"github","query":"organization team members","mustInclude":["Query.organization","Query.organization(login:)","Organization.team","Organization.team(slug:)","Team.members","Team.members(first:)","User.login"],"group":"literal","pair":6}
+{"id":"blind-github-71","schemaId":"github","query":"team roster","mustInclude":["Query.organization","Query.organization(login:)","Organization.team","Organization.team(slug:)","Team.members","Team.members(first:)","User.login"],"group":"paraphrase","pair":6}
+{"id":"blind-github-74","schemaId":"github","query":"organization website URL","mustInclude":["Query.organization","Query.organization(login:)","Organization.websiteUrl"],"group":"literal","pair":7}
+{"id":"blind-github-73","schemaId":"github","query":"company homepage","mustInclude":["Query.organization","Query.organization(login:)","Organization.websiteUrl"],"group":"paraphrase","pair":7}
+{"id":"blind-github-76","schemaId":"github","query":"repository stargazer count","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.stargazerCount"],"group":"literal","pair":8}
+{"id":"blind-github-75","schemaId":"github","query":"repo stars","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.stargazerCount"],"group":"paraphrase","pair":8}
+{"id":"blind-github-78","schemaId":"github","query":"repository primary language","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.primaryLanguage","Language.name"],"group":"literal","pair":9}
+{"id":"blind-github-77","schemaId":"github","query":"main coding language","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.primaryLanguage","Language.name"],"group":"paraphrase","pair":9}
+{"id":"blind-github-80","schemaId":"github","query":"latest release tag name","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.latestRelease","Release.tagName"],"group":"literal","pair":10}
+{"id":"blind-github-79","schemaId":"github","query":"newest version tag","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.latestRelease","Release.tagName"],"group":"paraphrase","pair":10}
+{"id":"blind-github-82","schemaId":"github","query":"issue author login","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.issue","Repository.issue(number:)","Issue.author","Actor.login"],"group":"literal","pair":11}
+{"id":"blind-github-81","schemaId":"github","query":"who filed this ticket","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.issue","Repository.issue(number:)","Issue.author","Actor.login"],"group":"paraphrase","pair":11}
+{"id":"blind-github-84","schemaId":"github","query":"issue milestone due date","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.issue","Repository.issue(number:)","Issue.milestone","Milestone.dueOn"],"group":"literal","pair":12}
+{"id":"blind-github-83","schemaId":"github","query":"ticket milestone deadline","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.issue","Repository.issue(number:)","Issue.milestone","Milestone.dueOn"],"group":"paraphrase","pair":12}
+{"id":"blind-github-86","schemaId":"github","query":"pull request base branch","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.pullRequest","Repository.pullRequest(number:)","PullRequest.baseRefName"],"group":"literal","pair":13}
+{"id":"blind-github-85","schemaId":"github","query":"PR target branch","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.pullRequest","Repository.pullRequest(number:)","PullRequest.baseRefName"],"group":"paraphrase","pair":13}
+{"id":"blind-github-88","schemaId":"github","query":"pull request deletions","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.pullRequest","Repository.pullRequest(number:)","PullRequest.deletions"],"group":"literal","pair":14}
+{"id":"blind-github-87","schemaId":"github","query":"lines removed in PR","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.pullRequest","Repository.pullRequest(number:)","PullRequest.deletions"],"group":"paraphrase","pair":14}
+{"id":"blind-github-90","schemaId":"github","query":"pull request file paths","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.pullRequest","Repository.pullRequest(number:)","PullRequest.files","PullRequest.files(first:)","PullRequestChangedFile.path"],"group":"literal","pair":15}
+{"id":"blind-github-89","schemaId":"github","query":"files touched by PR","mustInclude":["Query.repository","Query.repository(owner:)","Query.repository(name:)","Repository.pullRequest","Repository.pullRequest(number:)","PullRequest.files","PullRequest.files(first:)","PullRequestChangedFile.path"],"group":"paraphrase","pair":15}
+{"id":"blind-github-92","schemaId":"github","query":"license limitations","mustInclude":["Query.license","Query.license(key:)","License.limitations","LicenseRule.label"],"group":"literal","pair":16}
+{"id":"blind-github-91","schemaId":"github","query":"license restrictions","mustInclude":["Query.license","Query.license(key:)","License.limitations","LicenseRule.label"],"group":"paraphrase","pair":16}
+{"id":"blind-gitlab-62","schemaId":"gitlab","query":"GitLab version","mustInclude":["Query.metadata","Metadata.version"],"group":"literal","pair":17}
+{"id":"blind-gitlab-61","schemaId":"gitlab","query":"installed GitLab release","mustInclude":["Query.metadata","Metadata.version"],"group":"paraphrase","pair":17}
+{"id":"blind-gitlab-64","schemaId":"gitlab","query":"current license expiration","mustInclude":["Query.currentLicense","CurrentLicense.expiresAt"],"group":"literal","pair":18}
+{"id":"blind-gitlab-63","schemaId":"gitlab","query":"when does licensing end","mustInclude":["Query.currentLicense","CurrentLicense.expiresAt"],"group":"paraphrase","pair":18}
+{"id":"blind-gitlab-66","schemaId":"gitlab","query":"my commit email","mustInclude":["Query.currentUser","CurrentUser.commitEmail"],"group":"literal","pair":19}
+{"id":"blind-gitlab-65","schemaId":"gitlab","query":"my Git author email","mustInclude":["Query.currentUser","CurrentUser.commitEmail"],"group":"paraphrase","pair":19}
+{"id":"blind-gitlab-68","schemaId":"gitlab","query":"my starred projects","mustInclude":["Query.currentUser","CurrentUser.starredProjects","CurrentUser.starredProjects(first:)","Project.name"],"group":"literal","pair":20}
+{"id":"blind-gitlab-67","schemaId":"gitlab","query":"my favorite projects","mustInclude":["Query.currentUser","CurrentUser.starredProjects","CurrentUser.starredProjects(first:)","Project.name"],"group":"paraphrase","pair":20}
+{"id":"blind-gitlab-70","schemaId":"gitlab","query":"user last activity","mustInclude":["Query.user","Query.user(username:)","UserCore.lastActivityOn"],"group":"literal","pair":21}
+{"id":"blind-gitlab-69","schemaId":"gitlab","query":"last user action date","mustInclude":["Query.user","Query.user(username:)","UserCore.lastActivityOn"],"group":"paraphrase","pair":21}
+{"id":"blind-gitlab-72","schemaId":"gitlab","query":"group storage size limit","mustInclude":["Query.group","Query.group(fullPath:)","Group.storageSizeLimit"],"group":"literal","pair":22}
+{"id":"blind-gitlab-71","schemaId":"gitlab","query":"group storage quota","mustInclude":["Query.group","Query.group(fullPath:)","Group.storageSizeLimit"],"group":"paraphrase","pair":22}
+{"id":"blind-gitlab-74","schemaId":"gitlab","query":"group billable member count","mustInclude":["Query.group","Query.group(fullPath:)","Group.billableMembersCount"],"group":"literal","pair":23}
+{"id":"blind-gitlab-73","schemaId":"gitlab","query":"how many billable members","mustInclude":["Query.group","Query.group(fullPath:)","Group.billableMembersCount"],"group":"paraphrase","pair":23}
+{"id":"blind-gitlab-76","schemaId":"gitlab","query":"runner last contact time","mustInclude":["Query.runner","Query.runner(id:)","CiRunner.contactedAt"],"group":"literal","pair":24}
+{"id":"blind-gitlab-75","schemaId":"gitlab","query":"runner last check-in","mustInclude":["Query.runner","Query.runner(id:)","CiRunner.contactedAt"],"group":"paraphrase","pair":24}
+{"id":"blind-gitlab-78","schemaId":"gitlab","query":"runner maximum timeout","mustInclude":["Query.runner","Query.runner(id:)","CiRunner.maximumTimeout"],"group":"literal","pair":25}
+{"id":"blind-gitlab-77","schemaId":"gitlab","query":"runner job time limit","mustInclude":["Query.runner","Query.runner(id:)","CiRunner.maximumTimeout"],"group":"paraphrase","pair":25}
+{"id":"blind-gitlab-80","schemaId":"gitlab","query":"project service desk address","mustInclude":["Query.project","Query.project(fullPath:)","Project.serviceDeskAddress"],"group":"literal","pair":26}
+{"id":"blind-gitlab-79","schemaId":"gitlab","query":"project helpdesk email","mustInclude":["Query.project","Query.project(fullPath:)","Project.serviceDeskAddress"],"group":"paraphrase","pair":26}
+{"id":"blind-gitlab-82","schemaId":"gitlab","query":"project open issue count","mustInclude":["Query.project","Query.project(fullPath:)","Project.openIssuesCount"],"group":"literal","pair":27}
+{"id":"blind-gitlab-81","schemaId":"gitlab","query":"unresolved ticket count","mustInclude":["Query.project","Query.project(fullPath:)","Project.openIssuesCount"],"group":"paraphrase","pair":27}
+{"id":"blind-gitlab-84","schemaId":"gitlab","query":"project repository size","mustInclude":["Query.project","Query.project(fullPath:)","Project.statistics","ProjectStatistics.repositorySize"],"group":"literal","pair":28}
+{"id":"blind-gitlab-83","schemaId":"gitlab","query":"repo disk usage","mustInclude":["Query.project","Query.project(fullPath:)","Project.statistics","ProjectStatistics.repositorySize"],"group":"paraphrase","pair":28}
+{"id":"blind-gitlab-86","schemaId":"gitlab","query":"pipeline queued duration","mustInclude":["Query.project","Query.project(fullPath:)","Project.pipeline","Project.pipeline(iid:)","Pipeline.queuedDuration"],"group":"literal","pair":29}
+{"id":"blind-gitlab-85","schemaId":"gitlab","query":"pipeline wait time","mustInclude":["Query.project","Query.project(fullPath:)","Project.pipeline","Project.pipeline(iid:)","Pipeline.queuedDuration"],"group":"paraphrase","pair":29}
+{"id":"blind-gitlab-88","schemaId":"gitlab","query":"pipeline failed job count","mustInclude":["Query.project","Query.project(fullPath:)","Project.pipeline","Project.pipeline(iid:)","Pipeline.failedJobsCount"],"group":"literal","pair":30}
+{"id":"blind-gitlab-87","schemaId":"gitlab","query":"job failures per run","mustInclude":["Query.project","Query.project(fullPath:)","Project.pipeline","Project.pipeline(iid:)","Pipeline.failedJobsCount"],"group":"paraphrase","pair":30}
+{"id":"blind-gitlab-90","schemaId":"gitlab","query":"merge request approvals left","mustInclude":["Query.project","Query.project(fullPath:)","Project.mergeRequest","Project.mergeRequest(iid:)","MergeRequest.approvalsLeft"],"group":"literal","pair":31}
+{"id":"blind-gitlab-89","schemaId":"gitlab","query":"pending MR approvals","mustInclude":["Query.project","Query.project(fullPath:)","Project.mergeRequest","Project.mergeRequest(iid:)","MergeRequest.approvalsLeft"],"group":"paraphrase","pair":31}
+{"id":"blind-gitlab-92","schemaId":"gitlab","query":"issue total time spent","mustInclude":["Query.issue","Query.issue(id:)","Issue.totalTimeSpent"],"group":"literal","pair":32}
+{"id":"blind-gitlab-91","schemaId":"gitlab","query":"work logged on ticket","mustInclude":["Query.issue","Query.issue(id:)","Issue.totalTimeSpent"],"group":"paraphrase","pair":32}
+{"id":"blind-linear-62","schemaId":"linear","query":"organization user count","mustInclude":["Query.organization","Organization.userCount"],"group":"literal","pair":33}
+{"id":"blind-linear-61","schemaId":"linear","query":"active workspace headcount","mustInclude":["Query.organization","Organization.userCount"],"group":"paraphrase","pair":33}
+{"id":"blind-linear-64","schemaId":"linear","query":"my timezone","mustInclude":["Query.viewer","User.timezone"],"group":"literal","pair":34}
+{"id":"blind-linear-63","schemaId":"linear","query":"my local time zone","mustInclude":["Query.viewer","User.timezone"],"group":"paraphrase","pair":34}
+{"id":"blind-linear-66","schemaId":"linear","query":"my assigned issues","mustInclude":["Query.viewer","User.assignedIssues","User.assignedIssues(first:)","Issue.title"],"group":"literal","pair":35}
+{"id":"blind-linear-65","schemaId":"linear","query":"tasks assigned to me","mustInclude":["Query.viewer","User.assignedIssues","User.assignedIssues(first:)","Issue.title"],"group":"paraphrase","pair":35}
+{"id":"blind-linear-68","schemaId":"linear","query":"team cycle duration","mustInclude":["Query.team","Query.team(id:)","Team.cycleDuration"],"group":"literal","pair":36}
+{"id":"blind-linear-67","schemaId":"linear","query":"sprint length in weeks","mustInclude":["Query.team","Query.team(id:)","Team.cycleDuration"],"group":"paraphrase","pair":36}
+{"id":"blind-linear-70","schemaId":"linear","query":"active cycle end date","mustInclude":["Query.team","Query.team(id:)","Team.activeCycle","Cycle.endsAt"],"group":"literal","pair":37}
+{"id":"blind-linear-69","schemaId":"linear","query":"current sprint deadline","mustInclude":["Query.team","Query.team(id:)","Team.activeCycle","Cycle.endsAt"],"group":"paraphrase","pair":37}
+{"id":"blind-linear-72","schemaId":"linear","query":"team key","mustInclude":["Query.team","Query.team(id:)","Team.key"],"group":"literal","pair":38}
+{"id":"blind-linear-71","schemaId":"linear","query":"team ticket prefix","mustInclude":["Query.team","Query.team(id:)","Team.key"],"group":"paraphrase","pair":38}
+{"id":"blind-linear-74","schemaId":"linear","query":"issue assignee name","mustInclude":["Query.issue","Query.issue(id:)","Issue.assignee","User.name"],"group":"literal","pair":39}
+{"id":"blind-linear-73","schemaId":"linear","query":"who owns this task","mustInclude":["Query.issue","Query.issue(id:)","Issue.assignee","User.name"],"group":"paraphrase","pair":39}
+{"id":"blind-linear-76","schemaId":"linear","query":"issue due date","mustInclude":["Query.issue","Query.issue(id:)","Issue.dueDate"],"group":"literal","pair":40}
+{"id":"blind-linear-75","schemaId":"linear","query":"ticket deadline","mustInclude":["Query.issue","Query.issue(id:)","Issue.dueDate"],"group":"paraphrase","pair":40}
+{"id":"blind-linear-78","schemaId":"linear","query":"issue state name","mustInclude":["Query.issue","Query.issue(id:)","Issue.state","WorkflowState.name"],"group":"literal","pair":41}
+{"id":"blind-linear-77","schemaId":"linear","query":"task status","mustInclude":["Query.issue","Query.issue(id:)","Issue.state","WorkflowState.name"],"group":"paraphrase","pair":41}
+{"id":"blind-linear-80","schemaId":"linear","query":"child issue titles","mustInclude":["Query.issue","Query.issue(id:)","Issue.children","Issue.children(first:)","Issue.title"],"group":"literal","pair":42}
+{"id":"blind-linear-79","schemaId":"linear","query":"subtask titles","mustInclude":["Query.issue","Query.issue(id:)","Issue.children","Issue.children(first:)","Issue.title"],"group":"paraphrase","pair":42}
+{"id":"blind-linear-82","schemaId":"linear","query":"project lead name","mustInclude":["Query.project","Query.project(id:)","Project.lead","User.name"],"group":"literal","pair":43}
+{"id":"blind-linear-81","schemaId":"linear","query":"who runs this project","mustInclude":["Query.project","Query.project(id:)","Project.lead","User.name"],"group":"paraphrase","pair":43}
+{"id":"blind-linear-84","schemaId":"linear","query":"project milestone target dates","mustInclude":["Query.project","Query.project(id:)","Project.projectMilestones","Project.projectMilestones(first:)","ProjectMilestone.name","ProjectMilestone.targetDate"],"group":"literal","pair":44}
+{"id":"blind-linear-83","schemaId":"linear","query":"project checkpoint deadlines","mustInclude":["Query.project","Query.project(id:)","Project.projectMilestones","Project.projectMilestones(first:)","ProjectMilestone.name","ProjectMilestone.targetDate"],"group":"paraphrase","pair":44}
+{"id":"blind-linear-86","schemaId":"linear","query":"customer owner name","mustInclude":["Query.customer","Query.customer(id:)","Customer.owner","User.name"],"group":"literal","pair":45}
+{"id":"blind-linear-85","schemaId":"linear","query":"client account manager","mustInclude":["Query.customer","Query.customer(id:)","Customer.owner","User.name"],"group":"paraphrase","pair":45}
+{"id":"blind-linear-88","schemaId":"linear","query":"document last updated by","mustInclude":["Query.document","Query.document(id:)","Document.updatedBy","User.name"],"group":"literal","pair":46}
+{"id":"blind-linear-87","schemaId":"linear","query":"last document editor","mustInclude":["Query.document","Query.document(id:)","Document.updatedBy","User.name"],"group":"paraphrase","pair":46}
+{"id":"blind-linear-90","schemaId":"linear","query":"comment resolving user","mustInclude":["Query.comment","Query.comment(id:)","Comment.resolvingUser","User.name"],"group":"literal","pair":47}
+{"id":"blind-linear-89","schemaId":"linear","query":"who closed this thread","mustInclude":["Query.comment","Query.comment(id:)","Comment.resolvingUser","User.name"],"group":"paraphrase","pair":47}
+{"id":"blind-linear-92","schemaId":"linear","query":"issue priority labels","mustInclude":["Query.issuePriorityValues","IssuePriorityValue.label"],"group":"literal","pair":48}
+{"id":"blind-linear-91","schemaId":"linear","query":"available ticket priorities","mustInclude":["Query.issuePriorityValues","IssuePriorityValue.label"],"group":"paraphrase","pair":48}
+{"id":"blind-shopify-62","schemaId":"shopify","query":"shop currency code","mustInclude":["QueryRoot.shop","Shop.currencyCode"],"group":"literal","pair":49}
+{"id":"blind-shopify-61","schemaId":"shopify","query":"store currency","mustInclude":["QueryRoot.shop","Shop.currencyCode"],"group":"paraphrase","pair":49}
+{"id":"blind-shopify-64","schemaId":"shopify","query":"shop primary domain URL","mustInclude":["QueryRoot.shop","Shop.primaryDomain","Domain.url"],"group":"literal","pair":50}
+{"id":"blind-shopify-63","schemaId":"shopify","query":"store web address","mustInclude":["QueryRoot.shop","Shop.primaryDomain","Domain.url"],"group":"paraphrase","pair":50}
+{"id":"blind-shopify-66","schemaId":"shopify","query":"shop shipping countries","mustInclude":["QueryRoot.shop","Shop.shipsToCountries"],"group":"literal","pair":51}
+{"id":"blind-shopify-65","schemaId":"shopify","query":"countries we deliver to","mustInclude":["QueryRoot.shop","Shop.shipsToCountries"],"group":"paraphrase","pair":51}
+{"id":"blind-shopify-68","schemaId":"shopify","query":"gift card balance","mustInclude":["QueryRoot.giftCard","QueryRoot.giftCard(id:)","GiftCard.balance","MoneyV2.amount","MoneyV2.currencyCode"],"group":"literal","pair":52}
+{"id":"blind-shopify-67","schemaId":"shopify","query":"remaining gift card funds","mustInclude":["QueryRoot.giftCard","QueryRoot.giftCard(id:)","GiftCard.balance","MoneyV2.amount","MoneyV2.currencyCode"],"group":"paraphrase","pair":52}
+{"id":"blind-shopify-70","schemaId":"shopify","query":"customer amount spent","mustInclude":["QueryRoot.customer","QueryRoot.customer(id:)","Customer.amountSpent","MoneyV2.amount","MoneyV2.currencyCode"],"group":"literal","pair":53}
+{"id":"blind-shopify-69","schemaId":"shopify","query":"buyer lifetime spend","mustInclude":["QueryRoot.customer","QueryRoot.customer(id:)","Customer.amountSpent","MoneyV2.amount","MoneyV2.currencyCode"],"group":"paraphrase","pair":53}
+{"id":"blind-shopify-72","schemaId":"shopify","query":"customer default phone number","mustInclude":["QueryRoot.customer","QueryRoot.customer(id:)","Customer.defaultPhoneNumber","CustomerPhoneNumber.phoneNumber"],"group":"literal","pair":54}
+{"id":"blind-shopify-71","schemaId":"shopify","query":"buyer's primary phone","mustInclude":["QueryRoot.customer","QueryRoot.customer(id:)","Customer.defaultPhoneNumber","CustomerPhoneNumber.phoneNumber"],"group":"paraphrase","pair":54}
+{"id":"blind-shopify-74","schemaId":"shopify","query":"fulfillment tracking number","mustInclude":["QueryRoot.fulfillment","QueryRoot.fulfillment(id:)","Fulfillment.trackingInfo","FulfillmentTrackingInfo.number"],"group":"literal","pair":55}
+{"id":"blind-shopify-73","schemaId":"shopify","query":"package tracking code","mustInclude":["QueryRoot.fulfillment","QueryRoot.fulfillment(id:)","Fulfillment.trackingInfo","FulfillmentTrackingInfo.number"],"group":"paraphrase","pair":55}
+{"id":"blind-shopify-76","schemaId":"shopify","query":"fulfillment estimated delivery date","mustInclude":["QueryRoot.fulfillment","QueryRoot.fulfillment(id:)","Fulfillment.estimatedDeliveryAt"],"group":"literal","pair":56}
+{"id":"blind-shopify-75","schemaId":"shopify","query":"expected parcel arrival","mustInclude":["QueryRoot.fulfillment","QueryRoot.fulfillment(id:)","Fulfillment.estimatedDeliveryAt"],"group":"paraphrase","pair":56}
+{"id":"blind-shopify-78","schemaId":"shopify","query":"product total inventory","mustInclude":["QueryRoot.product","QueryRoot.product(id:)","Product.totalInventory"],"group":"literal","pair":57}
+{"id":"blind-shopify-77","schemaId":"shopify","query":"item stock level","mustInclude":["QueryRoot.product","QueryRoot.product(id:)","Product.totalInventory"],"group":"paraphrase","pair":57}
+{"id":"blind-shopify-80","schemaId":"shopify","query":"minimum product variant price","mustInclude":["QueryRoot.product","QueryRoot.product(id:)","Product.priceRangeV2","ProductPriceRangeV2.minVariantPrice","MoneyV2.amount","MoneyV2.currencyCode"],"group":"literal","pair":58}
+{"id":"blind-shopify-79","schemaId":"shopify","query":"lowest price for item","mustInclude":["QueryRoot.product","QueryRoot.product(id:)","Product.priceRangeV2","ProductPriceRangeV2.minVariantPrice","MoneyV2.amount","MoneyV2.currencyCode"],"group":"paraphrase","pair":58}
+{"id":"blind-shopify-82","schemaId":"shopify","query":"article author name","mustInclude":["QueryRoot.article","QueryRoot.article(id:)","Article.author","ArticleAuthor.name"],"group":"literal","pair":59}
+{"id":"blind-shopify-81","schemaId":"shopify","query":"blog post writer","mustInclude":["QueryRoot.article","QueryRoot.article(id:)","Article.author","ArticleAuthor.name"],"group":"paraphrase","pair":59}
+{"id":"blind-shopify-84","schemaId":"shopify","query":"draft order invoice URL","mustInclude":["QueryRoot.draftOrder","QueryRoot.draftOrder(id:)","DraftOrder.invoiceUrl"],"group":"literal","pair":60}
+{"id":"blind-shopify-83","schemaId":"shopify","query":"invoice link for draft","mustInclude":["QueryRoot.draftOrder","QueryRoot.draftOrder(id:)","DraftOrder.invoiceUrl"],"group":"paraphrase","pair":60}
+{"id":"blind-shopify-86","schemaId":"shopify","query":"order shipping address","mustInclude":["QueryRoot.order","QueryRoot.order(id:)","Order.shippingAddress","MailingAddress.formatted"],"group":"literal","pair":61}
+{"id":"blind-shopify-85","schemaId":"shopify","query":"delivery address on purchase","mustInclude":["QueryRoot.order","QueryRoot.order(id:)","Order.shippingAddress","MailingAddress.formatted"],"group":"paraphrase","pair":61}
+{"id":"blind-shopify-88","schemaId":"shopify","query":"order total outstanding","mustInclude":["QueryRoot.order","QueryRoot.order(id:)","Order.totalOutstandingSet","MoneyBag.shopMoney","MoneyV2.amount","MoneyV2.currencyCode"],"group":"literal","pair":62}
+{"id":"blind-shopify-87","schemaId":"shopify","query":"unpaid order balance","mustInclude":["QueryRoot.order","QueryRoot.order(id:)","Order.totalOutstandingSet","MoneyBag.shopMoney","MoneyV2.amount","MoneyV2.currencyCode"],"group":"paraphrase","pair":62}
+{"id":"blind-shopify-90","schemaId":"shopify","query":"order discount codes","mustInclude":["QueryRoot.order","QueryRoot.order(id:)","Order.discountCodes"],"group":"literal","pair":63}
+{"id":"blind-shopify-89","schemaId":"shopify","query":"coupons used on order","mustInclude":["QueryRoot.order","QueryRoot.order(id:)","Order.discountCodes"],"group":"paraphrase","pair":63}
+{"id":"blind-shopify-92","schemaId":"shopify","query":"collection product count","mustInclude":["QueryRoot.collection","QueryRoot.collection(id:)","Collection.productsCount","Count.count"],"group":"literal","pair":64}
+{"id":"blind-shopify-91","schemaId":"shopify","query":"how many collection items","mustInclude":["QueryRoot.collection","QueryRoot.collection(id:)","Collection.productsCount","Count.count"],"group":"paraphrase","pair":64}
+{"id":"blind-singapore-62","schemaId":"singapore","query":"total available taxis","mustInclude":["Query.totalAvailableTaxis"],"group":"literal","pair":65}
+{"id":"blind-singapore-61","schemaId":"singapore","query":"cabs available now","mustInclude":["Query.totalAvailableTaxis"],"group":"paraphrase","pair":65}
+{"id":"blind-singapore-64","schemaId":"singapore","query":"total population","mustInclude":["Query.totalPopulation"],"group":"literal","pair":66}
+{"id":"blind-singapore-63","schemaId":"singapore","query":"how many residents","mustInclude":["Query.totalPopulation"],"group":"paraphrase","pair":66}
+{"id":"blind-singapore-66","schemaId":"singapore","query":"UV index value","mustInclude":["Query.uvIndex","UvIndex.value"],"group":"literal","pair":67}
+{"id":"blind-singapore-65","schemaId":"singapore","query":"current ultraviolet reading","mustInclude":["Query.uvIndex","UvIndex.value"],"group":"paraphrase","pair":67}
+{"id":"blind-singapore-68","schemaId":"singapore","query":"traffic camera image URLs","mustInclude":["Query.trafficCameras","TrafficCamera.imageUrl"],"group":"literal","pair":68}
+{"id":"blind-singapore-67","schemaId":"singapore","query":"traffic camera snapshots","mustInclude":["Query.trafficCameras","TrafficCamera.imageUrl"],"group":"paraphrase","pair":68}
+{"id":"blind-singapore-70","schemaId":"singapore","query":"clinic telephone numbers","mustInclude":["Query.allClinics","Clinic.name","Clinic.telephone"],"group":"literal","pair":69}
+{"id":"blind-singapore-69","schemaId":"singapore","query":"clinic phone numbers","mustInclude":["Query.allClinics","Clinic.name","Clinic.telephone"],"group":"paraphrase","pair":69}
+{"id":"blind-singapore-72","schemaId":"singapore","query":"dengue cluster localities","mustInclude":["Query.allDengueClusters","DengueCluster.locality"],"group":"literal","pair":70}
+{"id":"blind-singapore-71","schemaId":"singapore","query":"dengue outbreak locations","mustInclude":["Query.allDengueClusters","DengueCluster.locality"],"group":"paraphrase","pair":70}
+{"id":"blind-singapore-74","schemaId":"singapore","query":"hawker centre photos","mustInclude":["Query.allHawkerCentres","HawkerCentre.name","HawkerCentre.photoUrl"],"group":"literal","pair":71}
+{"id":"blind-singapore-73","schemaId":"singapore","query":"hawker centre pictures","mustInclude":["Query.allHawkerCentres","HawkerCentre.name","HawkerCentre.photoUrl"],"group":"paraphrase","pair":71}
+{"id":"blind-singapore-76","schemaId":"singapore","query":"school address postal codes","mustInclude":["Query.allSchools","School.name","School.address","Address.postalCode"],"group":"literal","pair":72}
+{"id":"blind-singapore-75","schemaId":"singapore","query":"school postcodes","mustInclude":["Query.allSchools","School.name","School.address","Address.postalCode"],"group":"paraphrase","pair":72}
+{"id":"blind-singapore-78","schemaId":"singapore","query":"four day temperature forecast","mustInclude":["Query.fourDayForecast","DayForecast.date","DayForecast.temperatureHigh","DayForecast.temperatureLow"],"group":"literal","pair":73}
+{"id":"blind-singapore-77","schemaId":"singapore","query":"daily highs and lows","mustInclude":["Query.fourDayForecast","DayForecast.date","DayForecast.temperatureHigh","DayForecast.temperatureLow"],"group":"paraphrase","pair":73}
+{"id":"blind-singapore-80","schemaId":"singapore","query":"MRT station exit counts","mustInclude":["Query.areas","Area.mrtStations","MrtStation.name","MrtStation.exitCount"],"group":"literal","pair":74}
+{"id":"blind-singapore-79","schemaId":"singapore","query":"train station exit counts","mustInclude":["Query.areas","Area.mrtStations","MrtStation.name","MrtStation.exitCount"],"group":"paraphrase","pair":74}
+{"id":"blind-singapore-82","schemaId":"singapore","query":"available carpark lots","mustInclude":["Query.areas","Area.carparks","Carpark.carparkNumber","Carpark.availableLots"],"group":"literal","pair":75}
+{"id":"blind-singapore-81","schemaId":"singapore","query":"vacant parking spaces","mustInclude":["Query.areas","Area.carparks","Carpark.carparkNumber","Carpark.availableLots"],"group":"paraphrase","pair":75}
+{"id":"blind-singapore-84","schemaId":"singapore","query":"area median resale price","mustInclude":["Query.areas","Area.name","Area.resaleSummary","ResaleSummary.medianPrice"],"group":"literal","pair":76}
+{"id":"blind-singapore-83","schemaId":"singapore","query":"typical flat resale price","mustInclude":["Query.areas","Area.name","Area.resaleSummary","ResaleSummary.medianPrice"],"group":"paraphrase","pair":76}
+{"id":"blind-singapore-86","schemaId":"singapore","query":"nearest station rainfall","mustInclude":["Query.areas","Area.name","Area.nearestStation","WeatherStation.rainfall"],"group":"literal","pair":77}
+{"id":"blind-singapore-85","schemaId":"singapore","query":"local rain measurements","mustInclude":["Query.areas","Area.name","Area.nearestStation","WeatherStation.rainfall"],"group":"paraphrase","pair":77}
+{"id":"blind-singapore-88","schemaId":"singapore","query":"area school count","mustInclude":["Query.areas","Area.name","Area.schoolCount"],"group":"literal","pair":78}
+{"id":"blind-singapore-87","schemaId":"singapore","query":"schools per neighborhood","mustInclude":["Query.areas","Area.name","Area.schoolCount"],"group":"paraphrase","pair":78}
+{"id":"blind-singapore-90","schemaId":"singapore","query":"regional dominant pollutant","mustInclude":["Query.regions","Region.name","Region.airQuality","AirQualityReading.dominantPollutant"],"group":"literal","pair":79}
+{"id":"blind-singapore-89","schemaId":"singapore","query":"main regional air pollutant","mustInclude":["Query.regions","Region.name","Region.airQuality","AirQualityReading.dominantPollutant"],"group":"paraphrase","pair":79}
+{"id":"blind-singapore-92","schemaId":"singapore","query":"area forecast","mustInclude":["Query.areas","Area.name","Area.forecast"],"group":"literal","pair":80}
+{"id":"blind-singapore-91","schemaId":"singapore","query":"local weather outlook","mustInclude":["Query.areas","Area.name","Area.forecast"],"group":"paraphrase","pair":80}
