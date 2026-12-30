@@ -82,9 +82,9 @@ orders attributes 42 of the 65 extra completions to the limit and 23 to changes 
 runtime. Equal byte limits can still yield different token counts. The runtime effect
 includes both ranking and rendering.
 
-### Additional fixtures in this repository
+### Additional local fixtures
 
-The [short fixtures](../benchmarks/codemode-keywords.jsonl) include 300 development prompts
+The local `codemode-keywords.jsonl` fixtures include 300 development prompts
 and 80 pairs of literal and paraphrased requests. MockQL completed 282/300, the slicer
 281 and `te-rfl-gl80` 290. On the 100 one-word cases they completed 94, 96 and 99.
 MockQL averaged 7,277 tokens on the 300, versus 8,341 and 9,718. Its mean recall
@@ -286,6 +286,10 @@ then 591 versus 577). The paired 95% interval for the pooled difference was −1
 
 ## Reproduce the public evaluation
 
+These commands require the study's local `benchmarks/` directory. Git ignores it.
+If you have the evidence archive, copy its `benchmarks/` directory to the root of
+the MockQL checkout before running the commands.
+
 Use Rust, Node.js 26, pnpm 10 and Python 3. Run from the MockQL checkout.
 The first commands need neither a chat model nor an embedding server.
 
@@ -307,7 +311,7 @@ node --import tsx "$bench" "$bin" --short
 node --import tsx --test "$root/benchmarks/codemode-grade.test.mjs"
 ```
 
-The [retrieval script](../benchmarks/codemode.mjs) checks the evaluator revision, calls
+The retrieval script `codemode.mjs` checks the evaluator revision, calls
 `slice_schema` over offline MCP and scores the returned SDL with WG `computeRowMetrics`.
 It also measures ranked field and type recall at 1, 5, 10, 20 and 50. `--words` uses
 Python's shuffle seeded with the SHA-256 bytes of the keyword task ID. `--short` selects
@@ -334,7 +338,7 @@ node --import tsx "$bench" "$bin" --all-strategies --words 2
 node --import tsx "$bench" "$bin" --short --embeddings
 ```
 
-The [offline keyword grader](../benchmarks/codemode-grade.mjs) accepts JSONL from an
+The offline keyword grader `codemode-grade.mjs` accepts JSONL from an
 agent driver. Each row needs `id` and `submission`, either `{"query":"…","variables":{}}`
 or `null` for a miss. Include `tokens`, `ms` and `calls` for efficiency. Use one method,
 model and seed per input and keep infrastructure attempts separate. Partial inputs
