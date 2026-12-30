@@ -25,6 +25,9 @@ pub use tools::{ScriptOutput, ScriptRuntime, reference};
 use crate::{GraphQLResponse, GraphQLSingleRequest};
 use std::time::Instant;
 
+/// Maximum JSON response size for the Code Mode execute tool, including any logs.
+pub const MAX_RESPONSE_BYTES: usize = 40 * 1024;
+
 /// Host transport for a validated, permitted operation. The callback must respect
 /// the script deadline because Rhai cannot interrupt a blocking host call.
 pub type Executor = Box<dyn Fn(GraphQLSingleRequest, Instant) -> Result<GraphQLResponse, String> + Send>;

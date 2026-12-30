@@ -14,16 +14,29 @@
 
 //! MCP tools for inspecting a GraphQL schema with Rhai.
 
-use super::server::Server;
-use mockql_core::codemode::ScriptOutput;
+use super::server::{Request, Server};
+use mockql_core::codemode::{MAX_RESPONSE_BYTES, ScriptOutput};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock, ToolAnnotations};
 use rmcp::{ErrorData, tool};
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
-const MAX_RESPONSE_BYTES: usize = 32 * 1024;
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+#[serde(untagged)]
+#[schemars(inline)]
+enum Intent {
+  One(String),
+  Many(Vec<String>),
+}
+
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct SearchRequest {
+  /// One natural-language question or 1–4 distinct topics, each up to 500 UTF-8 bytes. Omit for the Rhai reference.
+  query: Option<Intent>,
+}
 
 #[derive(serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -38,59 +51,82 @@ struct ExecuteRequest {
 impl Server {
   pub(super) fn tools((live, mutations): (bool, bool)) -> (ToolRouter<Self>, &'static str) {
     let hints = ToolAnnotations::default();
-    let (mode, hints) = match (live, mutations) {
+    let (mode, hints, execution) = match (live, mutations) {
       (false, _) => (
         "offline (live operations require --graphql-url)",
         hints.open_world(false).read_only(true),
+        "Offline schema only. Run GraphQL separately.",
       ),
       (true, false) => (
         "live queries only (mutations require --allow-mutations)",
         hints.open_world(true).read_only(true),
+        "execute_operation(#{query: source}) validates and runs live queries only.",
       ),
-      (true, true) => ("live queries and mutations", hints.open_world(true).read_only(false)),
+      (true, true) => (
+        "live queries and mutations",
+        hints.open_world(true).read_only(false),
+        "execute_operation(#{query: source}) validates and runs live queries. Run mutations only on explicit request.",
+      ),
     };
+    let mut execute = Self::execute_tool_attr().with_annotations(hints);
+    execute.description = Some(format!("{}\n{execution}", execute.description.as_deref().unwrap_or_default()).into());
     let router = ToolRouter::new()
       .with_route((Self::search_tool_attr(), Self::search))
-      .with_route((Self::execute_tool_attr().with_annotations(hints), Self::execute));
+      .with_route((execute, Self::execute));
     (router, mode)
   }
 
-  /// Get root field and type counts plus the Rhai reference for `execute`.
+  /// Retrieve a partial GraphQL schema. Search for the entity, relationship and fields you need in one call.
+  /// Use one short phrase per path, an array for independent topics. Omit query for the full Rhai reference.
   #[tool(annotations(read_only_hint = true, open_world_hint = false))]
-  async fn search(&self) -> Result<CallToolResult, ErrorData> {
-    let output = self.run(None).await?;
+  async fn search(&self, Parameters(request): Parameters<SearchRequest>) -> Result<CallToolResult, ErrorData> {
+    let queries = request.query.map(|intent| match intent {
+      Intent::One(query) => vec![query],
+      Intent::Many(queries) => queries,
+    });
+    let discovery = queries.is_some();
+    let output = self.run(Request::Search(queries)).await?;
     Ok(match output.result {
-      Ok(reference) => CallToolResult::success(vec![ContentBlock::text(reference.as_str().unwrap_or_default())]),
+      Ok(Value::String(mut text)) => {
+        if discovery && text.is_empty() {
+          text.push_str("# No matching query path fits. Try other terms together, or browse query fields with execute.\n# get_fields(get_root_types().query).map(|f| f.name).extract(0, 40)");
+        } else if discovery {
+          text.push_str(
+            "\n# Choose the path for the requested entity. Read only the fields you need.\n\
+             # If a read returns errors, even with partial data, fix the query and retry before answering.\n\
+             # Keep values verbatim, including null and [], unless asked to transform them.",
+          );
+        }
+        CallToolResult::success(vec![ContentBlock::text(text)])
+      }
+      Ok(_) => return Err(ErrorData::internal_error("Expected schema text", None)),
       Err(error) => CallToolResult::error(vec![ContentBlock::text(error)]),
     })
   }
 
-  /// Send a script, or `None` for the reference, to the worker that owns the schema.
-  async fn run(&self, code: Option<String>) -> Result<ScriptOutput, ErrorData> {
+  async fn run(&self, request: Request) -> Result<ScriptOutput, ErrorData> {
     let (reply, response) = oneshot::channel();
     let closed = || ErrorData::internal_error("Code mode worker stopped", None);
-    self.scripts.send((code, reply)).await.map_err(|_| closed())?;
+    self.scripts.send((request, reply)).await.map_err(|_| closed())?;
     response.await.map_err(|_| closed())
   }
 
-  /// Run Rhai against the loaded schema. Return JSON values, not raw GraphQL nodes. Each call has a fresh scope.
-  /// If you have the operation, skip discovery and validate it. Otherwise:
-  /// 1. Start with slice_schema and the whole question. It returns SDL with the relevant fields, their arguments and the root paths to them:
-  /// slice_schema("film characters and their homeworlds")
-  /// For separate topics, pass up to four phrases: slice_schema(["film characters", "planet climate"]).
-  /// 2. The slice may be incomplete. Look up only what is missing, several types per script:
-  /// [get_fields("User").map(|f| f.signature), get_input_fields("UserFilter").map(|f| f.signature), get_values("Role").map(|v| v.value)]
-  /// 3. Check the operation against the full schema before running it: validate(source) or validate_request(#{query: source, variables: #{id: "1"}}). Both return errors or [].
-  /// When requested and enabled, execute_operation(request) validates before sending. Run mutations only on explicit request.
-  /// Other lookups:
-  /// For ranked matches, put the question and likely schema terms in one string. It returns an array:
-  /// search_schema("film characters", #{kinds: ["field"], limit: 5}).map(|f| [f.coordinate, f.signature])
-  /// find_paths(get_root_types().query, "User") lists paths to a type or field.
-  /// describe_type("User", #{limit: 5}).fields returns signature strings. The limit is 1 to 50. Each field f in get_fields("User") has f.signature, f.arguments and f.type.named_type.
-  /// The result and logs share a 32 KiB limit. Set text_only: true to avoid duplicate JSON. Call search only for the full Rhai reference and execution mode.
+  /// Run Rhai. Each call starts fresh. Return JSON in the last expression (40 KiB).
+  /// Get up to three locally validated query drafts from keywords or exact Owner.field coordinates.
+  /// query_examples("orders status total")
+  /// Check each .query for missing selections and supply all declared variables, including filters.
+  /// Batch exact names and coordinates missing from search.
+  /// inspect_schema(["Query.user", "User", "UserFilter", "Role"])
+  /// Return the map directly. Its .fields items are strings. For field objects use get_fields("User").map(|f| f.name).
+  /// Limit excerpt size or change operation root.
+  /// slice_schema(["film characters", "planet climate"], #{max_bytes: 4000, operation: "query"})
+  /// Rank a phrase or 1–4 alternatives. Limit 1–50. Use fuzzy: true for misspelled field names.
+  /// search_schema(["movies", "film characters"], #{kinds: ["field"], limit: 5}).map(|f| [f.coordinate, f.signature])
+  /// validate(source) checks an operation locally.
+  /// draft_query("{ product { title } }") adds typed variables for required arguments. Supply their values.
   #[tool]
   async fn execute(&self, Parameters(request): Parameters<ExecuteRequest>) -> Result<CallToolResult, ErrorData> {
-    let output = self.run(Some(request.code)).await?;
+    let output = self.run(Request::Execute(request.code)).await?;
     let mut response = match output.result {
       Ok(result) => CallToolResult::structured(json!({"result": result, "logs": output.logs})),
       Err(error) => CallToolResult::structured_error(json!({"error": error, "logs": output.logs})),

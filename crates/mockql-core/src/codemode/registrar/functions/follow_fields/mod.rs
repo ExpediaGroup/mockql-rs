@@ -28,7 +28,7 @@ pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, implemen
     .in_global_namespace()
     .with_params_info(["from: String", "steps: [String]", "Map"])
     .with_comments([
-      "/// Follow a type and field/`... on Type` steps (at most 16) compatible with shortest_path into a field path map.",
+      "/// Follow fields and `... on Type` steps (at most 16). A composite path can end with __typename.",
       "/// Returns from, to, depth (fields only), steps and required_arguments. Field steps: coordinate, name, signature, type, named_type;",
       "/// type condition steps: type_condition; required_arguments: coordinate, type. Throws on unknown types, aliases or impossible refinements.",
     ])

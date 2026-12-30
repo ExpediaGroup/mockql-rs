@@ -14,7 +14,7 @@
 
 mod definition;
 
-pub(super) use definition::{Parents, predecessors};
+pub(super) use definition::{Goal, Parents, predecessors};
 
 use apollo_compiler::Schema;
 use apollo_compiler::validation::Valid;

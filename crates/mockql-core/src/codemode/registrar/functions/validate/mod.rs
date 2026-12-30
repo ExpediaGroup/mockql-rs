@@ -16,7 +16,7 @@ mod definition;
 #[cfg(test)]
 mod tests;
 
-pub(super) use definition::{checked_document, validate as document};
+pub(super) use definition::{checked_document, draft_query, validate as document};
 
 use apollo_compiler::Schema;
 use apollo_compiler::validation::Valid;
@@ -24,6 +24,19 @@ use rhai::{Array, FuncRegistration, Module};
 use std::rc::Rc;
 
 pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>) {
+  let query_schema = Rc::clone(schema);
+  FuncRegistration::new("draft_query")
+    .in_global_namespace()
+    .with_params_info(["source: String", "String"])
+    .with_comments([
+      "/// Complete one query locally without running it. Try draft_query(\"{ product { id title } }\")",
+      "/// Missing required arguments get typed variables. Bare composites select __typename.",
+      "/// Repeated selections inherit missing arguments, including optional ones, across all uses of a shared fragment.",
+    ])
+    .set_into_module(module, move |source: &str| -> super::ScriptResult<_> {
+      definition::draft_query(&query_schema, source, crate::codemode::MAX_RESPONSE_BYTES)
+        .map_err(|e| format!("draft_query: {e}").into())
+    });
   let schema = Rc::clone(schema);
   FuncRegistration::new("validate")
     .in_global_namespace()

@@ -46,21 +46,23 @@ mockql codemode --schema schema.graphql
 mockql codemode --graphql-url https://example.com/graphql
 ```
 
-The server loads the schema once and runs Rhai scripts locally without an LLM provider. To list query fields and their return types, call the `execute` tool with:
+The server loads the schema once and searches it locally without an LLM provider. On a GitHub schema, call the MCP `search` tool with a question to see a [schema excerpt](mdbook/src/codemode-reference.md#schema-slices) showing related fields and how to reach them.
 
 ```json
-{"code":"get_root_fields_by_pattern(\"\").query.map(|f| [f.name, f.type.text])"}
+{"query":"Who owns the forks of a repository?"}
 ```
 
-For a [schema excerpt](mdbook/src/codemode-reference.md#schema-slices) showing related fields and how to reach them, use `execute`:
+You can also send keywords such as `{"query":"repository forks"}`. Use `{"query":["repository forks","owner login"]}` for separate topics. The excerpt may omit optional arguments or whole fields. To check several exact names at once, pass a Rhai script to `execute`.
 
 ```json
-{"code":"slice_schema(\"Who owns the forks of a repository?\")"}
+{"code":"inspect_schema([\"Query.repository\", \"Repository.forks\", \"Repository.owner\", \"RepositoryOwner\"])"}
 ```
 
-A slice can omit fields or be empty. Use [`search_schema`](mdbook/src/codemode-reference.md#schema-search) for ranked matches or `resolve_schema_coordinate` for an exact lookup. Call `search` with `{}` for schema counts and the Rhai reference.
+[`inspect_schema`](mdbook/src/codemode-reference.md#batch-lookups) returns a map of signatures, type summaries and individual lookup errors. Use [`search_schema`](mdbook/src/codemode-reference.md#schema-search) to rank a phrase or a few alternatives, such as `search_schema(["forks", "repository copies"], #{kinds: ["field"], limit: 5})`. The [benchmark guide](docs/codemode-benchmark.md) shows how to compare retrieval with GraphQL AI working group strategies. Call `search` with `{}` for schema counts and the Rhai reference.
 
-Use `validate_request(#{query: source, variables: #{id: "1"}})` to check inputs offline. With `--graphql-url`, pass the same map to `execute_operation(request)` to [run a live query](mdbook/src/codemode-reference.md#live-operations). Mutations require `--allow-mutations`. `--schema` stays offline.
+For a short clue, try [`query_examples("repository forks name")`](mdbook/src/codemode-reference.md#draft-a-query-from-keywords) in `execute`. It returns up to three locally validated GraphQL queries with their matching field coordinates. Check the path, add any missing selections and supply all declared variables.
+
+When you know the fields, [`draft_query`](mdbook/src/codemode-reference.md#query-drafts) can fill missing required arguments with typed variables. Supply the values and use `validate_request(#{query: source, variables: #{id: "1"}})` to check inputs offline. With `--graphql-url`, pass the same map to `execute_operation(request)` to [run a live query](mdbook/src/codemode-reference.md#live-operations). Mutations require `--allow-mutations`. `--schema` stays offline.
 
 ## Demo
 
@@ -106,6 +108,7 @@ Fetch real film data and `@mock` an extended `productionBrief` field in [`schema
 
 - [Getting started](https://opensource.expediagroup.com/mockql-rs)
 - [`@mock` directive specification](docs/mock-specification.md)
+- [Code Mode benchmark and reproduction steps](docs/codemode-benchmark.md)
 
 ## Examples
 

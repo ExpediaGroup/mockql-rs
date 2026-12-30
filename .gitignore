@@ -7,6 +7,7 @@
 .claude
 
 /target/
+/benchmarks/
 *.profraw
 test_output.log
 

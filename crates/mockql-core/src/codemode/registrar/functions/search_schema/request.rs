@@ -22,22 +22,19 @@ use apollo_compiler::Schema;
 use apollo_compiler::schema::ExtendedType;
 use rhai::{Dynamic, Map};
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct SearchRequest {
   pub query: String,
   pub kinds: Vec<&'static str>,
   pub owner: Option<String>,
   pub limit: usize,
+  pub fuzzy: bool,
 }
 
 impl SearchRequest {
-  pub(super) fn parse(query: Dynamic, mut options: Map) -> ScriptResult<Self> {
-    let query = query
-      .as_immutable_string_ref()
-      .map_err(|_| "search_schema: query must be a string; append extra terms instead of passing an array")?;
-    if query.len() > MAX_PHRASE_BYTES || query.trim().is_empty() {
-      return Err(format!("search_schema: query must be nonblank and at most {MAX_PHRASE_BYTES} UTF-8 bytes").into());
-    }
+  pub(super) fn parse(query: Dynamic, mut options: Map) -> ScriptResult<Vec<Self>> {
+    let mut queries = super::super::options::intents(query, "search_schema")?;
+    Self::combine(&mut queries);
     let limit =
       super::super::options::take_limit(&mut options, "search_schema", DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT)?;
     let owner = match options.remove("on") {
@@ -49,9 +46,13 @@ impl SearchRequest {
       ),
       None => None,
     };
+    let fuzzy = match options.remove("fuzzy") {
+      Some(value) => value.as_bool().map_err(|_| "search_schema: fuzzy must be a boolean")?,
+      None => false,
+    };
     let mut kinds = parse_kinds(options.remove("kinds"))?;
     if let Some(key) = options.keys().next() {
-      return Err(format!("search_schema: unknown option `{key}`; use kinds, limit or on").into());
+      return Err(format!("search_schema: unknown option `{key}`; use kinds, limit, on or fuzzy").into());
     }
     if owner.is_some() {
       if kinds.is_empty() {
@@ -60,12 +61,37 @@ impl SearchRequest {
         return Err("search_schema: `on` searches output fields only; omit kinds or use kinds: [\"field\"]".into());
       }
     }
-    Ok(Self {
-      query: query.trim().to_owned(),
-      kinds,
-      owner,
-      limit,
-    })
+    Ok(
+      queries
+        .into_iter()
+        .map(|query| Self {
+          query,
+          kinds: kinds.clone(),
+          owner: owner.clone(),
+          limit,
+          fuzzy,
+        })
+        .collect(),
+    )
+  }
+
+  pub(super) fn combine(queries: &mut Vec<String>) {
+    if queries.len() > 1 {
+      let joined = queries.join(" ");
+      if joined.len() <= MAX_PHRASE_BYTES {
+        queries.push(joined);
+      }
+    }
+  }
+
+  pub(super) fn fields(query: String) -> Self {
+    Self {
+      query,
+      kinds: vec!["field"],
+      owner: None,
+      limit: MAX_SEARCH_LIMIT,
+      fuzzy: false,
+    }
   }
 
   pub(super) fn validate_owner(&self, schema: &Schema) -> ScriptResult<()> {
@@ -104,6 +130,7 @@ fn parse_kinds(value: Option<Dynamic>) -> ScriptResult<Vec<&'static str>> {
     let name = name.as_str();
     let canonical = match name {
       "type" => "object",
+      "input" => "input_object",
       "enumValue" => "enum_value",
       _ => name,
     };
@@ -124,7 +151,7 @@ mod tests {
   #[test]
   fn trims_query() {
     let request = SearchRequest::parse(" forks ".into(), Map::new()).unwrap();
-    assert_eq!(request.query, "forks");
+    assert_eq!(request[0].query, "forks");
   }
 
   #[test]
@@ -136,10 +163,14 @@ mod tests {
 
   #[test]
   fn accepts_common_kind_aliases() {
-    for (alias, canonical) in [("type", "object"), ("enumValue", "enum_value")] {
+    for (alias, canonical) in [
+      ("type", "object"),
+      ("input", "input_object"),
+      ("enumValue", "enum_value"),
+    ] {
       let options = Map::from_iter([("kinds".into(), Dynamic::from_iter([alias]))]);
       let request = SearchRequest::parse("query".into(), options).unwrap();
-      assert_eq!(request.kinds, [canonical]);
+      assert_eq!(request[0].kinds, [canonical]);
     }
   }
 

@@ -16,9 +16,8 @@
 
 use super::super::{ScriptResult, resolve_schema_coordinate, shortest_path::Parents};
 use super::SharedIndex;
-use super::index::SearchIndex;
+use super::index::{SearchIndex, fuse};
 use super::request::SearchRequest;
-use crate::codemode::registrar::MAX_SEARCH_LIMIT;
 use crate::codemode::registrar::types::SearchResult;
 use apollo_compiler::Schema;
 use apollo_compiler::collections::IndexSet;
@@ -29,14 +28,16 @@ use std::rc::Rc;
 
 pub(super) fn search_schema(
   schema: &Rc<Valid<Schema>>,
-  index: &OnceCell<tantivy::Result<SearchIndex>>,
+  cache: &SharedIndex,
   query: Dynamic,
   options: Map,
 ) -> ScriptResult<Array> {
-  let request = SearchRequest::parse(query, options)?;
-  request.validate_owner(schema)?;
-  let index = built(schema, index, "search_schema")?;
-  let candidates = index.search(&request).map_err(|e| format!("search_schema: {e}"))?;
+  let requests = SearchRequest::parse(query, options)?;
+  requests[0].validate_owner(schema)?;
+  let index = built(schema, &cache.text, "search_schema")?;
+  let candidates = index
+    .search_many(requests, cache)
+    .map_err(|e| format!("search_schema: {e}"))?;
   candidates
     .into_iter()
     .map(|candidate| {
@@ -47,41 +48,56 @@ pub(super) fn search_schema(
     .collect()
 }
 
-/// Rank output fields for each already validated intent, then interleave the rankings round-robin,
-/// keeping the first occurrence of each coordinate.
-pub(in super::super) fn ranked_fields(
+impl SharedIndex {
+  pub(in super::super) fn alternative_fields(&self, schema: &Rc<Valid<Schema>>, word: &str) -> ScriptResult<Vec<&str>> {
+    built(schema, &self.text, "slice_schema")?
+      .alternatives(word, self)
+      .map_err(|e| format!("slice_schema: {e}").into())
+  }
+}
+
+/// Reserve the first hit per topic before ranking shared fields.
+pub(in super::super) fn ranked_fields<'i>(
   schema: &Rc<Valid<Schema>>,
-  index: &SharedIndex,
+  cache: &'i SharedIndex,
   intents: Vec<String>,
   owners: &Parents<'_>,
-) -> ScriptResult<Vec<String>> {
-  let index = built(schema, index, "slice_schema")?;
+) -> ScriptResult<Vec<&'i str>> {
+  let index = built(schema, &cache.text, "slice_schema")?;
+  let query = owners.first().is_some_and(|(&root, _)| {
+    schema
+      .root_operation(apollo_compiler::ast::OperationType::Query)
+      .is_some_and(|name| name.as_str() == root)
+  });
+  let keyword = query && intents.len() == 1;
+  let combine = query && intents.iter().all(|intent| !intent.contains('.'));
   let mut rankings = intents
     .into_iter()
-    .map(|query| {
-      let request = SearchRequest {
-        query,
-        kinds: vec!["field"],
-        owner: None,
-        limit: MAX_SEARCH_LIMIT,
-      };
+    .map(|term| {
+      let request = SearchRequest::fields(term);
       index
-        .slice_fields(&request, owners)
-        .map(Vec::into_iter)
+        .slice_fields(&request, owners, keyword, query.then_some(cache))
         .map_err(|e| format!("slice_schema: {e}"))
     })
     .collect::<Result<Vec<_>, _>>()?;
+  if rankings.len() == 1 {
+    return Ok(rankings.pop().expect("one intent"));
+  }
   let mut fields = IndexSet::default();
-  for _ in 0..MAX_SEARCH_LIMIT {
-    for candidate in rankings.iter_mut().filter_map(Iterator::next) {
-      fields.insert(candidate.coordinate);
+  if combine {
+    fields.extend(rankings.iter().filter_map(|list| list.first().copied()));
+    fields.extend(fuse(&rankings));
+  } else {
+    // Preserve explicit path and command order.
+    for rank in 0..rankings.iter().map(Vec::len).max().unwrap_or_default() {
+      fields.extend(rankings.iter().filter_map(|list| list.get(rank).copied()));
     }
   }
   Ok(fields.into_iter().collect())
 }
 
 // Every caller shares one build attempt per schema, including a failed build.
-fn built<'a>(
+pub(super) fn built<'a>(
   schema: &Rc<Valid<Schema>>,
   index: &'a OnceCell<tantivy::Result<SearchIndex>>,
   function: &str,

@@ -23,26 +23,19 @@ mod request;
 mod tests;
 
 use super::search_schema::SharedIndex;
-use crate::codemode::registrar::MAX_PHRASE_BYTES;
+use crate::codemode::registrar::{MAX_INTENTS, MAX_PHRASE_BYTES};
 use apollo_compiler::Schema;
 use apollo_compiler::validation::Valid;
-use request::{DEFAULT_MAX_BYTES, MAX_BYTES, MAX_INTENTS};
+use request::{DEFAULT_MAX_BYTES, MAX_BYTES, SHORT_WORDS, WORD_BYTES};
 use rhai::{Dynamic, FuncRegistration, Map, Module};
 use std::rc::Rc;
 
 /// An output field as `(owner type, field name)`.
 type Coord<'s> = (&'s str, &'s str);
 
-pub(super) fn register(
-  module: &mut Module,
-  schema: &Rc<Valid<Schema>>,
-  index: SharedIndex,
-  implementers: Rc<super::ImplementerIndex>,
-) {
+pub(super) fn register(module: &mut Module, schema: &Rc<Valid<Schema>>, index: Rc<SharedIndex>) {
   let schema = Rc::clone(schema);
-  let slice = Rc::new(move |intent: Dynamic, options: Map| {
-    definition::slice_schema(&schema, &index, &implementers, intent, options)
-  });
+  let slice = Rc::new(move |intent: Dynamic, options: Map| definition::slice_schema(&schema, &index, intent, options));
   let plain = Rc::clone(&slice);
   FuncRegistration::new("slice_schema")
     .in_global_namespace()
@@ -51,18 +44,19 @@ pub(super) fn register(
       &format!(
         "/// Compact SDL excerpt for 1–{MAX_INTENTS} nonblank intents (each ≤{MAX_PHRASE_BYTES} UTF-8 bytes): ranked fields, their root paths and nearby fields."
       ),
-      "/// Interleaves ranked hits round robin. Returns \"\" when no reachable match fits.",
-      "/// An excerpt, not a schema: it may hold bare type stubs and partial interfaces. Validate operations against the full schema.",
+      "/// Keeps each topic's leading hit, then favors shared query fields. Commands and coordinates use round robin. Returns \"\" when no reachable match fits.",
+      "/// Excerpts can omit optional arguments and parts of types, inputs, enums or unions. Validate against the full schema.",
     ])
     .set_into_module(module, move |intent: Dynamic| plain(intent, Map::new()));
   FuncRegistration::new("slice_schema")
     .in_global_namespace()
     .with_params_info(["intent: String | [String]", "options: Map", "String"])
     .with_comments([
-      &format!("/// Options: #{{max_bytes: {DEFAULT_MAX_BYTES}, operation: \"query\"}}."),
+      "/// Options include max_bytes and operation. The default operation is query.",
       &format!(
-        "/// max_bytes 1–{MAX_BYTES} caps the UTF-8 length; operation is query, mutation or subscription and must have a root type."
+        "/// max_bytes caps SDL at 1–{MAX_BYTES} UTF-8 bytes. Defaults to {MAX_BYTES} for one phrase of 2–{SHORT_WORDS} words, {WORD_BYTES} for a single query word (ASCII letters), {DEFAULT_MAX_BYTES} otherwise."
       ),
+      "/// Use query, mutation or subscription with a root in the schema.",
     ])
     .set_into_module(module, move |intent: Dynamic, options: Map| slice(intent, options));
 }

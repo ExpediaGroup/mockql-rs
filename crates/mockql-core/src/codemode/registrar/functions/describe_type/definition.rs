@@ -16,17 +16,20 @@ use super::super::get_fields::fields;
 use super::super::get_type::lookup_type;
 use super::super::options::{finish, take_limit};
 use super::super::utilities::matches_pattern;
-use super::super::{ImplementerIndex, ScriptResult};
+use super::super::{ImplementerIndex, ScriptResult, resolve_schema_coordinate};
+use crate::codemode::registrar::MAX_PHRASE_BYTES;
 use crate::codemode::registrar::types::TypeSummary;
-use crate::codemode::registrar::types::schema::{field_signature, input_signature};
-use apollo_compiler::Schema;
+use crate::codemode::registrar::types::schema::{directive_signature, field_signature, input_signature};
 use apollo_compiler::ast::DirectiveList;
+use apollo_compiler::coordinate::SchemaCoordinateLookup as Lookup;
 use apollo_compiler::schema::ExtendedType;
-use rhai::Map;
+use apollo_compiler::{Name, Schema};
+use rhai::{Array, Dynamic, Map};
 
 const CALLER: &str = "describe_type";
 const DEFAULT_LIMIT: usize = 20;
 const MAX_LIMIT: usize = 50;
+pub(super) const MAX_NAMES: usize = 16;
 
 struct Options {
   pattern: String,
@@ -189,4 +192,42 @@ pub(super) fn describe_type(
       }
     }
   })
+}
+
+pub(super) fn inspect_schema(schema: &Schema, implementers: &ImplementerIndex, names: Array) -> ScriptResult<Map> {
+  if !(1..=MAX_NAMES).contains(&names.len()) {
+    return Err(format!("inspect_schema: pass 1 to {MAX_NAMES} type names or coordinates").into());
+  }
+  let mut results = Map::new();
+  for name in names {
+    let name = name
+      .into_immutable_string()
+      .map_err(|_| "inspect_schema: each name must be a string")?;
+    let key = name.trim();
+    if key.is_empty() || name.len() > MAX_PHRASE_BYTES {
+      return Err(format!("inspect_schema: names must be nonblank and at most {MAX_PHRASE_BYTES} UTF-8 bytes").into());
+    }
+    results.entry(key.into()).or_insert_with(|| {
+      inspect(schema, implementers, key)
+        .unwrap_or_else(|error| Dynamic::from_map(Map::from_iter([("error".into(), error.to_string().into())])))
+    });
+  }
+  Ok(results)
+}
+
+fn inspect(schema: &Schema, implementers: &ImplementerIndex, key: &str) -> ScriptResult<Dynamic> {
+  if Name::is_valid_syntax(key) {
+    return Ok(Dynamic::from_map(
+      describe_type(schema, implementers, key, Map::new())?.into_map(),
+    ));
+  }
+  let signature = match resolve_schema_coordinate::lookup(schema, key)? {
+    Lookup::Field(f) => field_signature(f),
+    Lookup::InputField(f) => input_signature(f),
+    Lookup::Argument(a) => input_signature(a),
+    Lookup::EnumValue(v) => v.value.to_string(),
+    Lookup::Directive(d) => directive_signature(d),
+    _ => return Err(format!("inspect_schema: unsupported coordinate `{key}`").into()),
+  };
+  Ok(signature.into())
 }

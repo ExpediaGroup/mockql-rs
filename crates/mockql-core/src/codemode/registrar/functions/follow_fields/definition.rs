@@ -78,7 +78,27 @@ pub(in super::super) fn resolve(
       });
     } else {
       current = follow_field(schema, current, step, caller, position, &mut path, &mut required_fields)?;
-      possible = None;
+      // A concrete implementation can narrow an interface field's declared return type.
+      if let Some(objects) = possible.take()
+        && matches!(
+          schema.types[current],
+          ExtendedType::Union(_) | ExtendedType::Interface(_)
+        )
+      {
+        let targets: HashSet<_> = objects
+          .into_iter()
+          .filter_map(|name| fields(&schema.types[name])?.get(step.as_str()))
+          .map(|field| field.ty.inner_named_type().as_str())
+          .collect();
+        if !targets.contains(current) {
+          possible = Some(
+            targets
+              .into_iter()
+              .flat_map(|name| concrete_types(schema, implementers, &schema.types[name]))
+              .collect(),
+          );
+        }
+      }
     }
   }
   Ok(path.into_map())
@@ -168,7 +188,12 @@ fn follow_field<'a>(
   required_fields: &mut HashSet<String>,
 ) -> ScriptResult<&'a str> {
   let ty = &schema.types[current];
-  let Some(field_map) = fields(ty) else {
+  let field_map = fields(ty);
+  let field = match step {
+    "__typename" => schema.type_field(current, step).ok(),
+    _ => field_map.and_then(|map| map.get(step)),
+  };
+  if field_map.is_none() && field.is_none() {
     let hint = if matches!(ty, ExtendedType::Union(_)) {
       "; refine with `... on Type` first"
     } else {
@@ -181,8 +206,8 @@ fn follow_field<'a>(
       current,
       format!("unsupported field step: `{current}` has no fields{hint}"),
     ));
-  };
-  let Some(field) = field_map.get(step).map(|field| &field.node) else {
+  }
+  let Some(field) = field.map(|field| &field.node) else {
     return Err(step_error(
       caller,
       position,

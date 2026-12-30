@@ -65,8 +65,8 @@ pub(super) fn type_signature(ty: &ExtendedType) -> String {
   format!("{keyword} {}", ty.name())
 }
 
-pub(super) fn directive_signature(directive: &DirectiveDefinition) -> String {
-  let args = arguments_signature(&directive.arguments);
+pub(in crate::codemode::registrar) fn directive_signature(directive: &DirectiveDefinition) -> String {
+  let args = arguments_signature(&directive.arguments, false);
   let repeatable = if directive.repeatable { " repeatable" } else { "" };
   let locations = directive
     .locations
@@ -78,26 +78,38 @@ pub(super) fn directive_signature(directive: &DirectiveDefinition) -> String {
 }
 
 pub(in crate::codemode::registrar) fn field_signature(field: &FieldDefinition) -> String {
-  format!("{}{}: {}", field.name, arguments_signature(&field.arguments), field.ty)
+  let args = arguments_signature(&field.arguments, false);
+  format!("{}{args}: {}", field.name, field.ty)
 }
 
-fn arguments_signature(arguments: &[Node<InputValueDefinition>]) -> String {
+/// Excerpts omit optional punctuation. Do this while writing the SDL so string defaults stay literal.
+pub(in crate::codemode::registrar) fn compact_field_signature(field: &FieldDefinition) -> String {
+  let args = arguments_signature(&field.arguments, true);
+  format!("{}{args}:{}", field.name, field.ty)
+}
+
+fn arguments_signature(arguments: &[Node<InputValueDefinition>], compact: bool) -> String {
   if arguments.is_empty() {
     return String::new();
   }
   let mut text = String::from("(");
   for (index, argument) in arguments.iter().enumerate() {
     if index > 0 {
-      text.push_str(", ");
+      text.push_str(if compact { " " } else { ", " });
     }
-    text.push_str(&input_signature(argument));
+    text.push_str(&format_input(argument, compact));
   }
   text.push(')');
   text
 }
 
 pub(in crate::codemode::registrar) fn input_signature(input: &InputValueDefinition) -> String {
-  let mut text = format!("{}: {}", input.name, input.ty);
+  format_input(input, false)
+}
+
+fn format_input(input: &InputValueDefinition, compact: bool) -> String {
+  let colon = if compact { ":" } else { ": " };
+  let mut text = format!("{}{colon}{}", input.name, input.ty);
   if let Some(value) = &input.default_value {
     text.push_str(" = ");
     text.push_str(&value.serialize().no_indent().to_string());

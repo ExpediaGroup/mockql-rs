@@ -799,26 +799,24 @@ fn search_schema_caps_results_and_rejects_invalid_options() {
   // Both the default and maximum limits must truncate the 80 matching fields.
   let counts = engine.execute(r#"[search_schema("record").len(), search_schema("record", #{limit:50}).len()]"#);
   assert_eq!(counts.result.unwrap(), json!([10, 50]));
-  for code in [
-    r#"search_schema(["record"])"#,
-    r#"search_schema(["item", "record"], #{limit:1})"#,
-  ] {
-    let error = engine.execute(code).result.unwrap_err();
-    assert!(
-      error.contains("search_schema: query must be a string; append extra terms instead of passing an array"),
-      "{error}"
-    );
-  }
+  let batch =
+    engine.execute(r#"[search_schema(["record"]).len(), search_schema(["item","record"], #{limit:1}).len()]"#);
+  assert_eq!(batch.result.unwrap(), json!([10, 1]));
   let error = engine
     .execute(r#"search_schema("item", #{hints:["record"]})"#)
     .result
     .unwrap_err();
   assert!(
-    error.contains("search_schema: unknown option `hints`; use kinds, limit or on"),
+    error.contains("search_schema: unknown option `hints`; use kinds, limit, on or fuzzy"),
     "{error}"
   );
   for code in [
     r#"search_schema("  ")"#,
+    r#"search_schema([])"#,
+    r#"search_schema(["field", "  "])"#,
+    r#"search_schema(["field", 2])"#,
+    r#"search_schema(["a", "a", "a", "a", "a"])"#,
+    r#"let s="é";for i in 0..8 {s+=s;}search_schema(["a",s])"#,
     r#"search_schema("q",#{kinds:["feild"]})"#,
     r#"search_schema("q",#{kinds:"field"})"#,
     r#"search_schema("q",#{kinds:[]})"#,
@@ -1141,11 +1139,30 @@ fn recovery_runtime() -> ScriptRuntime {
 }
 
 #[test]
+fn failed_inspection_syntax_includes_a_runnable_rhai_example() {
+  let mut engine = recovery_runtime();
+  let error = engine
+    .execute(r#"inspect_schema(["User"]).User.fields.filter(s => /name/.test(s))"#)
+    .result
+    .unwrap_err();
+  let (diagnostic, example) = error.split_once("beyond its limit, try ").unwrap();
+  assert!(diagnostic.contains("Syntax error"), "{diagnostic}");
+  let filtered = engine.execute(example).result.unwrap();
+  assert_eq!(filtered, json!(["name: String", "role: String"]));
+  assert!(!engine.execute("1 +").result.unwrap_err().contains("inspect_schema"));
+}
+
+#[test]
 fn incorrect_result_shapes_still_fail_with_a_recovery_hint() {
   let mut engine = recovery_runtime();
   for (code, hint) in [
     (r#"search_schema("user").hits"#, "search_schema returns an array"),
+    (r#"search_schema("user").length"#, ".len()"),
     (r#"describe_type("User").fields[0].signature"#, "already a string"),
+    (
+      r#"inspect_schema(["User"]).User.fields.map(|f| f.name)"#,
+      r#"get_fields("User").map(|f| f.name)"#,
+    ),
     (r#"search_schema("user")[0].owner"#, "hit.coordinate"),
     (
       r#"resolve_schema_coordinate("User.name").type.named_typecaret"#,
@@ -1254,12 +1271,25 @@ fn function_hints_map_string_arguments_and_guessed_names_to_real_functions() {
       r#"get_values(get_type("Status")).map(|v| v.value)"#,
     ),
     (r#""ABC".to_lowercase()"#, "\"ABC\".to_lower()", r#""ABC".to_lower()"#),
+    (r#""ABC".toLowerCase()"#, ".to_lower()", r#""ABC".to_lower()"#),
+    (
+      r#""User.name".startsWith("User.")"#,
+      ".starts_with(",
+      r#""User.name".starts_with("User.")"#,
+    ),
+    (
+      r#"let q = "{ bad }"; q = q.replace("bad", "__typename"); validate(q)"#,
+      "in place",
+      r#"let q = "{ bad }"; q.replace("bad", "__typename"); validate(q)"#,
+    ),
+    ("[1, 2].slice(0, 1)", ".extract(offset, count)", "[1, 2].extract(0, 1)"),
   ] {
     let error = engine.execute(broken).result.unwrap_err();
     assert!(error.contains(expected), "{broken}: {error}");
     assert!(engine.execute(working).result.is_ok(), "{working}");
   }
   assert_eq!(engine.execute(r#""ABC".to_lower()"#).result.unwrap(), json!("abc"));
+  assert_eq!(engine.execute("[1,2].extract(0,1).len()").result.unwrap(), json!(1));
   assert_eq!(
     engine
       .execute(r#"get_input_types(resolve_schema_coordinate("Query.user")).map(|t| t.name)"#)
@@ -1292,7 +1322,11 @@ fn member_getters_accept_a_type_or_its_name() {
 #[test]
 fn search_kind_aliases_map_to_canonical_kinds() {
   let mut engine = recovery_runtime();
-  for (query, kind, canonical) in [("User", "type", "object"), ("Status.ACTIVE", "enumValue", "enum_value")] {
+  for (query, kind, canonical) in [
+    ("User", "type", "object"),
+    ("Filter", "input", "input_object"),
+    ("Status.ACTIVE", "enumValue", "enum_value"),
+  ] {
     let result = engine
       .execute(&format!(
         r#"let hits = search_schema("{query}", #{{kinds:["{kind}"]}}); let canonical = search_schema("{query}", #{{kinds:["{canonical}"]}}); [hits.len() > 0, hits.map(|h| h.coordinate) == canonical.map(|h| h.coordinate)]"#

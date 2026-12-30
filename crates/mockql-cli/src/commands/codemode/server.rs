@@ -31,9 +31,13 @@ use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 
+pub(super) enum Request {
+  Search(Option<Vec<String>>),
+  Execute(String),
+}
+
 pub(super) struct Server {
-  /// `None` asks for the reference text instead of running a script.
-  pub(super) scripts: mpsc::Sender<(Option<String>, oneshot::Sender<ScriptOutput>)>,
+  pub(super) scripts: mpsc::Sender<(Request, oneshot::Sender<ScriptOutput>)>,
   tool_router: ToolRouter<Self>,
   skill: Skill,
 }
@@ -49,7 +53,7 @@ impl ServerHandler for Server {
     ServerConfig::new(capabilities)
       .with_server_info(Implementation::new(env!("CARGO_BIN_NAME"), env!("CARGO_PKG_VERSION")))
       .with_instructions(
-        "Use execute directly to inspect the GraphQL schema. Call search only if you need the full Rhai API.",
+        "Start with search({query: \"your question\"}) for GraphQL schema discovery. Use execute for Rhai scripts and search({}) for the API reference.",
       )
   }
 
@@ -104,17 +108,14 @@ pub(crate) async fn exec_codemode(args: CodeModeArgs) -> Result<(), CliError> {
   tokio::task::spawn_blocking(move || {
     let handle = Handle::current();
     let mut loaded = None;
-    while let Some((code, reply)) = requests.blocking_recv() {
+    while let Some((request, reply)) = requests.blocking_recv() {
       if reply.is_closed() {
         continue;
       }
       if loaded.is_none() {
         match handle.block_on(args.load()) {
           Ok((schema, execution)) => {
-            loaded = Some((
-              reference(&schema, mode),
-              ScriptRuntime::with_execution(schema, execution),
-            ))
+            loaded = Some((summary(&schema, mode), ScriptRuntime::with_execution(schema, execution)))
           }
           Err(err) => {
             let _ = reply.send(ScriptOutput {
@@ -125,13 +126,14 @@ pub(crate) async fn exec_codemode(args: CodeModeArgs) -> Result<(), CliError> {
           }
         }
       }
-      let Some((reference, runtime)) = loaded.as_mut() else {
+      let Some((summary, runtime)) = loaded.as_mut() else {
         continue;
       };
-      let output = match code {
-        Some(code) => runtime.execute(&code),
-        None => ScriptOutput {
-          result: Ok(Value::String(reference.clone())),
+      let output = match request {
+        Request::Execute(code) => runtime.execute(&code),
+        Request::Search(Some(query)) => runtime.slice_schema(query),
+        Request::Search(None) => ScriptOutput {
+          result: Ok(Value::String(format!("{summary}\n{}", codemode::reference()))),
           logs: Vec::new(),
         },
       };
@@ -148,7 +150,7 @@ pub(crate) async fn exec_codemode(args: CodeModeArgs) -> Result<(), CliError> {
   }
 }
 
-fn reference(schema: &Valid<Schema>, mode: &str) -> String {
+fn summary(schema: &Valid<Schema>, mode: &str) -> String {
   let count = |kind| {
     schema
       .root_operation(kind)
@@ -156,11 +158,10 @@ fn reference(schema: &Valid<Schema>, mode: &str) -> String {
       .map_or(0, |t| t.fields.len())
   };
   format!(
-    "Loaded schema: {} query, {} mutation, {} subscription fields; {} types including introspection. Execution: {mode}.\n{}",
+    "Loaded schema: {} query, {} mutation, {} subscription fields; {} types including introspection. Execution: {mode}.",
     count(OperationType::Query),
     count(OperationType::Mutation),
     count(OperationType::Subscription),
-    schema.types.len(),
-    codemode::reference()
+    schema.types.len()
   )
 }

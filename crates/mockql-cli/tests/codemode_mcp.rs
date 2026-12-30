@@ -194,6 +194,73 @@ async fn legacy_clients_get_resource_not_found_for_unknown_uris() {
 }
 
 #[tokio::test]
+async fn search_takes_plain_text_or_returns_the_reference_without_a_query() {
+  with_server(ProtocolVersion::V_2025_06_18, async |client| {
+    let search = |query: &str| {
+      CallToolRequestParams::new("search").with_arguments([("query".into(), json!(query))].into_iter().collect())
+    };
+    let reference = client
+      .call_tool(CallToolRequestParams::new("search").with_arguments(Default::default()))
+      .await
+      .unwrap();
+    assert!(reference.content[0].as_text().unwrap().text.contains("Loaded schema:"));
+
+    let request = CallToolRequestParams::new("execute").with_arguments(
+      [("code".into(), json!(r#"slice_schema("my trips")"#))]
+        .into_iter()
+        .collect(),
+    );
+    let expected = client.call_tool(request).await.unwrap().structured_content.unwrap();
+    let slice = client.call_tool(search("my trips")).await.unwrap();
+    assert_ne!(slice.is_error, Some(true));
+    assert!(slice.structured_content.is_none());
+    assert_eq!(slice.content.len(), 1);
+    let text = &slice.content[0].as_text().unwrap().text;
+    let guidance = text.strip_prefix(expected["result"].as_str().unwrap()).unwrap();
+    assert!(text.contains("myTrips("));
+    assert!(guidance.trim().lines().all(|line| line.starts_with('#')));
+    let missing = client.call_tool(search("zzzzz xxxxx")).await.unwrap();
+    let hint = &missing.content[0].as_text().unwrap().text;
+    assert!(hint.contains("No matching query path"));
+    let code = hint.lines().last().unwrap().strip_prefix("# ").unwrap();
+    let browse =
+      CallToolRequestParams::new("execute").with_arguments([("code".into(), json!(code))].into_iter().collect());
+    let fields = client.call_tool(browse).await.unwrap().structured_content.unwrap();
+    assert!(fields["result"].as_array().unwrap().contains(&json!("myTrips")));
+
+    let batch = CallToolRequestParams::new("search")
+      .with_arguments([("query".into(), json!(["hello", "my trips"]))].into_iter().collect());
+    let batch = client.call_tool(batch).await.unwrap();
+    let text = &batch.content[0].as_text().unwrap().text;
+    assert!(text.contains("hello:") && text.contains("myTrips("), "{text}");
+
+    let literal = client
+      .call_tool(search(r#"my trips"); throw "injected"; //"#))
+      .await
+      .unwrap();
+    assert_ne!(literal.is_error, Some(true));
+    assert!(literal.content[0].as_text().unwrap().text.contains("myTrips("));
+    for invalid in ["   ", &"é".repeat(251)] {
+      let reply = client.call_tool(search(invalid)).await.unwrap();
+      assert_eq!(reply.is_error, Some(true));
+      assert!(reply.content[0].as_text().unwrap().text.contains("500 UTF-8 bytes"));
+    }
+    for (name, value) in [
+      ("query", json!(123)),
+      ("query", json!([])),
+      ("query", json!(["a", "b", "c", "d", "e"])),
+      ("query", json!(["hello", 123])),
+      ("code", json!("42")),
+    ] {
+      let request = CallToolRequestParams::new("search").with_arguments([(name.into(), value)].into_iter().collect());
+      let reply = client.call_tool(request).await.unwrap();
+      assert_eq!(reply.is_error, Some(true));
+    }
+  })
+  .await;
+}
+
+#[tokio::test]
 async fn stdio_server_reuses_schema_but_isolates_scripts() {
   with_server(ProtocolVersion::V_2025_06_18, async |client| {
     let tools = client.list_all_tools().await.unwrap();
@@ -217,7 +284,24 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
     );
     // A client with only tools/list can run the example without calling search first.
     let description = tool.description.as_deref().unwrap();
-    assert!(description.contains("likely schema terms in one string"));
+    assert!(description.contains("Offline schema only"));
+    assert!(description.contains(r#"draft_query("{ product { title } }")"#));
+    assert!(!description.contains("execute_operation("));
+    assert!(description.contains("inspect_schema("));
+    assert!(description.contains(".fields items are strings"));
+    assert!(description.contains("fuzzy: true"));
+    let examples = description
+      .lines()
+      .find(|line| line.starts_with("query_examples("))
+      .unwrap();
+    let drafts = client
+      .call_tool(execute(&examples.replace("orders status total", "myTrips first id")))
+      .await
+      .unwrap();
+    let drafts = drafts.structured_content.unwrap();
+    assert_eq!(drafts["result"][0]["coordinate"], "Trip.id");
+    let query = drafts["result"][0]["query"].as_str().unwrap();
+    assert!(query.contains("myTrips(first:") && query.contains("{ id }"), "{query}");
     let ranked = description
       .lines()
       .find(|line| line.starts_with("search_schema("))
@@ -234,10 +318,10 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
       .lines()
       .find(|line| line.starts_with("slice_schema("))
       .unwrap()
-      .replace("film characters and their homeworlds", "my trips");
+      .replace("film characters", "my trips");
     let slice = client.call_tool(execute(&example)).await.unwrap();
     let slice = slice.structured_content.unwrap()["result"].to_string();
-    assert!(slice.contains("myTrips(first: Int = 3): [Trip!]!"), "{slice}");
+    assert!(slice.contains("myTrips(first:Int = 3):[Trip!]!"), "{slice}");
     let reference = client.call_tool(CallToolRequestParams::new("search")).await.unwrap();
     let text = &reference.content[0].as_text().unwrap().text;
     assert!(text.contains("2 query, 0 mutation, 0 subscription fields"));
@@ -246,8 +330,8 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
     assert!(text.contains("get_fields(t: ExtendedType) -> [FieldDefinition]"));
     assert!(text.contains("RootField {"));
     assert!(text.contains("map(roots: RootFields, mapper: Fn) -> [Dynamic]"));
-    assert!(text.contains("search_schema(query: String) -> [SearchResult]"));
-    assert!(text.contains("search_schema(query: String, options: Map) -> [SearchResult]"));
+    assert!(text.contains("search_schema(query: String|[String]) -> [SearchResult]"));
+    assert!(text.contains("search_schema(query: String|[String], options: Map) -> [SearchResult]"));
     let local = client
       .call_tool(execute(r#"search_schema("journey my trips", #{kinds:["field"]})"#))
       .await
@@ -260,8 +344,19 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
     assert!(text.contains("come from Apollo, not the upstream server"));
     assert!(text.contains("scalar|object|interface|union|enum|input_object"));
 
-    let large = client
+    let previous_limit = client
       .call_tool(execute(r#"let s = "x"; for i in 0..15 { s += s; } s"#))
+      .await
+      .unwrap();
+    assert_eq!(
+      previous_limit.structured_content.unwrap()["result"]
+        .as_str()
+        .unwrap()
+        .len(),
+      32 * 1024
+    );
+    let large = client
+      .call_tool(execute(r#"let s = "x"; for i in 0..16 { s += s; } s"#))
       .await
       .unwrap();
     assert_eq!(large.is_error, Some(true));
@@ -286,7 +381,7 @@ async fn stdio_server_reuses_schema_but_isolates_scripts() {
     for (code, error) in [
       ("42", false),
       ("missing", true),
-      (r#"let s = "x"; for i in 0..15 { s += s; } s"#, true),
+      (r#"let s = "x"; for i in 0..16 { s += s; } s"#, true),
     ] {
       let args = [("code".into(), json!(code)), ("text_only".into(), json!(true))];
       let reply = client
@@ -316,6 +411,8 @@ async fn discovery_helpers_compose_over_stdio() {
       "get_fields_by_pattern(name: String, pattern: String) -> [FieldDefinition]",
       "describe_type(name: String, options: Map) -> Map",
       "find_references(name: String, options: Map) -> Map",
+      "draft_query(source: String) -> String",
+      "query_examples(intent: String|[String]) -> [Map]",
       "follow_fields(from: String, steps: [String]) -> Map",
       "find_paths(from: String, to: String, options: Map) -> [Map]",
     ] {
@@ -344,6 +441,7 @@ async fn discovery_helpers_compose_over_stdio() {
         hit_type: type_of(hit),
         refs: [refs.total, refs.truncated, refs.items.map(|r| [r.coordinate, r.definition.type.named_type])],
         ref_type: type_of(refs.items[0]),
+        drafted: draft_query("{ myTrips }"),
         followed: follow_fields("Query", [field.name, "id"]),
         paths: find_paths("Query", "Trip.id", #{limit: 1})
       }
@@ -351,8 +449,8 @@ async fn discovery_helpers_compose_over_stdio() {
     let result = run(code).await;
     let excerpt = result["excerpt"].as_str().unwrap();
     assert!(excerpt.len() <= 256);
-    assert!(excerpt.contains("myTrips(first: Int = 3): [Trip!]!"));
-    assert!(excerpt.contains("id: ID!"));
+    assert!(excerpt.contains("myTrips(first:Int = 3):[Trip!]!"));
+    assert!(excerpt.contains("id:ID!"));
     assert_eq!(result["field"], json!(["myTrips(first: Int = 3): [Trip!]!", "Trip"]));
     assert_eq!(result["trip"], json!(["Trip", "object", ["id: ID!"]]));
     assert_eq!(result["hit"][0], json!("Query.myTrips"));
@@ -360,6 +458,7 @@ async fn discovery_helpers_compose_over_stdio() {
     assert_eq!(result["hit_type"], json!("SearchResult"));
     assert_eq!(result["refs"], json!([1, false, [["Query.myTrips", "Trip"]]]));
     assert_eq!(result["ref_type"], json!("Reference"));
+    assert_eq!(result["drafted"], json!("{ myTrips { __typename } }"));
     assert_eq!(result["followed"]["from"], json!("Query"));
     assert_eq!(result["followed"]["to"], json!("ID"));
     assert_eq!(result["followed"]["depth"], json!(2));
@@ -426,13 +525,11 @@ async fn codemode_executes_validated_operations_at_the_introspection_endpoint() 
     }
     with_args(ProtocolVersion::V_2025_06_18, &args, async |client| {
       let tools = client.list_all_tools().await.unwrap();
-      let hints = tools
-        .iter()
-        .find(|t| t.name == "execute")
-        .unwrap()
-        .annotations
-        .as_ref()
-        .unwrap();
+      let execute = tools.iter().find(|t| t.name == "execute").unwrap();
+      let description = execute.description.as_deref().unwrap();
+      assert!(description.contains("execute_operation("));
+      assert_eq!(description.contains("queries only"), !mutations);
+      let hints = execute.annotations.as_ref().unwrap();
       assert_eq!(hints.open_world_hint, Some(true));
       assert_eq!(hints.read_only_hint, Some(!mutations));
       let run = async |code: &str| {

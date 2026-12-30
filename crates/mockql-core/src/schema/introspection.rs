@@ -15,8 +15,8 @@
 //! Schema loading via GraphQL introspection.
 
 use crate::Header;
+use cynic::GraphQlResponse;
 use cynic::http::CynicReqwestError;
-use cynic::http::ReqwestExt;
 use cynic_introspection::IntrospectionQuery;
 use cynic_introspection::SchemaError;
 use cynic_introspection::SpecificationVersion;
@@ -24,6 +24,7 @@ use reqwest::Client;
 use reqwest::StatusCode;
 use reqwest::Url;
 use reqwest::header::HeaderMap;
+use serde_json::Value;
 
 /// Reconstructs SDL using the newest supported introspection query.
 pub async fn load_schema_with_introspection(
@@ -94,15 +95,69 @@ async fn execute_introspection_query(
   let response = client
     .post(url.clone())
     .headers(headers.iter().cloned().collect::<HeaderMap>())
-    .run_graphql(query(version))
+    .json(&query(version))
+    .send()
     .await
-    .map_err(IntrospectionError::from)?;
+    .map_err(IntrospectionError::Request)?;
+  let status = response.status();
+  let body = response.bytes().await.map_err(IntrospectionError::Request)?;
+  // A GraphQL validation error on HTTP 400 still allows an older introspection query.
+  let response = decode_response(&body).map_err(|error| {
+    if status.is_success() {
+      IntrospectionError::Json(error)
+    } else {
+      IntrospectionError::HttpStatus {
+        status,
+        body: String::from_utf8_lossy(&body).into_owned(),
+      }
+    }
+  })?;
 
   if let Some(errors) = response.errors {
     return Err(IntrospectionError::GraphqlErrors(format!("{errors:?}")));
   }
 
   response.data.ok_or(IntrospectionError::MissingSchema)
+}
+
+fn decode_response(body: &[u8]) -> serde_json::Result<GraphQlResponse<IntrospectionQuery>> {
+  serde_json::from_slice(body).or_else(|error| {
+    if !error.is_data() {
+      return Err(error);
+    }
+    // GraphQL.js 16.14 adds a location Cynic 3.13 cannot decode on the built-in @deprecated.
+    let mut response: Value = serde_json::from_slice(body)?;
+    let Some(locations) = response
+      .pointer_mut("/data/__schema/directives")
+      .and_then(Value::as_array_mut)
+      .and_then(|directives| directives.iter_mut().find(|d| d["name"] == "deprecated"))
+      .and_then(|d| d.get_mut("locations")?.as_array_mut())
+    else {
+      return Err(error);
+    };
+    if !locations.iter().any(|location| location == "DIRECTIVE_DEFINITION") {
+      return Err(error);
+    }
+    locations.retain(|location| location != "DIRECTIVE_DEFINITION");
+    serde_json::from_value(response)
+  })
+}
+
+#[test]
+fn accepts_new_deprecated_location_without_ignoring_unrecognized_custom_locations() {
+  let mut response = serde_json::json!({"data":{"__schema":{
+    "queryType":{"name":"Query"},"mutationType":null,"subscriptionType":null,"types":[],
+    "directives":[{"name":"deprecated","description":null,"args":[],"isRepeatable":false,
+      "locations":["FIELD_DEFINITION","DIRECTIVE_DEFINITION"]}]
+  }}});
+  let data = decode_response(&serde_json::to_vec(&response).unwrap())
+    .unwrap()
+    .data
+    .unwrap();
+  let schema = data.introspected_schema.unwrap();
+  assert_eq!(schema.directives[0].locations.len(), 1);
+  response["data"]["__schema"]["directives"][0]["name"] = Value::from("custom");
+  assert!(decode_response(&serde_json::to_vec(&response).unwrap()).is_err());
 }
 
 #[test]
@@ -148,7 +203,7 @@ pub enum IntrospectionError {
     body: String,
   },
   /// The server returned JSON that could not be decoded.
-  #[error("introspection response was not valid JSON: {0}")]
+  #[error("failed to decode introspection response: {0}")]
   Json(#[source] serde_json::Error),
   /// The introspection payload did not contain `data.__schema`.
   #[error("introspection response did not contain a schema")]
