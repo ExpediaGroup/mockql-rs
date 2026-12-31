@@ -12,14 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! `execute` runs Rhai scripts. `search` describes the registered bindings and their limits.
+//! `execute` runs Rhai scripts. `reference` describes the registered bindings and their limits.
 
 mod execute;
-mod search;
+mod reference;
 
 use super::Execution;
 pub use execute::{ScriptOutput, ScriptRuntime};
-pub use search::reference;
+pub use reference::reference;
 use std::cell::Cell;
 use std::time::Instant;
 

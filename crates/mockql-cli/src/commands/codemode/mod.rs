@@ -23,3 +23,7 @@ mod upstream;
 
 pub(crate) use self::args::CodeModeArgs;
 pub(crate) use self::server::exec_codemode;
+
+const TOOL_GUIDE: &str = "Start with search({query: \"your question\"}) for a GraphQL schema slice.\n\
+                         Call reference({}) for the Rhai API.\n\
+                         Run Rhai scripts with execute, for example execute({code: \"get_root_types()\"}).";

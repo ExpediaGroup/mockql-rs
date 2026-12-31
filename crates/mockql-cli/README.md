@@ -23,7 +23,10 @@ This crate handles command-line arguments, files and network connections.
 
 [`server.rs`](src/commands/codemode/server.rs) loads the schema on the first tool call with the
 [shared schema loader](src/commands/shared/schema_source.rs) and keeps one [Rhai sandbox](../mockql-core/src/codemode/tools/execute/mod.rs)
-for the session. [`tools.rs`](src/commands/codemode/tools.rs) defines the MCP tools `search` and `execute`.
+for the session. [`tools/mod.rs`](src/commands/codemode/tools/mod.rs) routes calls to three MCP tools.
+[`search`](src/commands/codemode/tools/search.rs) requires a query and returns a schema slice,
+[`reference`](src/commands/codemode/tools/reference.rs) takes no arguments and returns the Rhai API,
+and [`execute`](src/commands/codemode/tools/execute.rs) runs a Rhai script.
 
 Edit [skills/codemode/SKILL.md](skills/codemode/SKILL.md) to change the agent instructions.
 [`skill.rs`](src/commands/codemode/skill.rs) builds the manifest and Markdown resource from that embedded file.

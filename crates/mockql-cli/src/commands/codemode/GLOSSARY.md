@@ -1,8 +1,8 @@
 # Code Mode
 
-In Code Mode, the MCP `search` tool takes one or more **search phrases** in `query` and returns a **schema slice**. The `execute` tool runs a Rhai **script** locally. With `--graphql-url`, `execute_operation` validates a **document** and sends the selected **operation** to the upstream service.
+In Code Mode, an agent can inspect a GraphQL schema on demand through three MCP tools. `search` requires one to four **search phrases** in `query` and returns a **schema slice**. `reference` takes no arguments and returns schema counts, execution mode and the Rhai API reference as plain text. With `execute`, the MockQL server runs the agent's **script**.
 
-The examples use a GitHub query for a repository's name and the names of up to five forks in alphabetical order.
+The following GitHub query asks for a repository's name and the names of up to five forks in alphabetical order.
 
 ```graphql
 query Forks {
@@ -21,8 +21,17 @@ fragment RepoName on Repository { name }
 
 ### What runs and what gets checked
 
+**Offline mode**:
+A session with a local schema file. **Scripts** can inspect the schema and validate **requests** without contacting an upstream service.
+
+**Live mode**:
+A session with a schema from upstream introspection. **Scripts** can send validated queries to that service and can send mutations only when the caller enables writes.
+
 **Script**:
-Code the agent runs locally to inspect the schema or examine a GraphQL **document**. Its output can be as small as a single **signature**.
+A Rhai program the agent writes and the MockQL server runs. A script can inspect the schema, check a **request** or, in **live mode**, call `execute_operation` to send a **request** to the upstream service.
+
+**Script output**:
+The value of the **script**'s last expression in `result` and anything it printed in `logs`. On failure, the tool sets `isError` and returns `error` and `logs`.
 
 **Document**:
 GraphQL source containing **operations** and any named fragments they use. The example contains one **operation**, `Forks`, and one fragment, `RepoName`.
@@ -82,11 +91,11 @@ A field on the type where an **operation** starts. In `Forks`, `Query.repository
 A direct use of a **named type** by a field, input field, field argument, or directive argument. `Repository.forks` refers to `RepositoryConnection` because it returns that type, even though `Repository` declares the field. A reference is not a ranked **search result**.
 
 **Field path**:
-A route between types through output fields and any necessary **type conditions**. From `Query`, the path `repository` then `forks` reaches `RepositoryConnection`; it names fields, not their arguments or values. Unlike a **schema coordinate**, a field path can cross several fields and types to reach another type.
+A route from a type to a field or another type through output fields and any necessary **type conditions**. From `Query`, the field names `repository` then `forks` reach `RepositoryConnection` without specifying arguments or values.
 _Avoid_: Schema coordinate
 
 **Path step**:
-One element of a **field path**: a field or a **type condition**. Depth counts field steps, not type condition steps.
+A field or **type condition** in a **field path**. The path from `Query` through `repository`, `defaultBranchRef`, `target` and `... on Commit` to `changedFilesIfAvailable` has five steps and depth four because only fields count toward depth.
 
 **Input type**:
 A scalar, enum, or input object that describes an accepted value. The `orderBy` argument accepts a `RepositoryOrder` input object whose `direction` field uses the `OrderDirection` enum.
@@ -98,7 +107,8 @@ A substring of a **schema element**'s name, ignoring ASCII letter case. `repo` m
 _Avoid_: Regular expression
 
 **Search phrase**:
-Plain text that can match names, descriptions and related terms. For example, `"repository forks"` can identify a field on `Repository`. Use an exact **schema coordinate** to check a specific match.
+Plain text that can match names, descriptions and related terms. For example, `"repository forks"` can identify a field on `Repository`. The `intent` parameter of `query_examples` accepts one or more search phrases or exact **schema coordinates**.
+_Avoid_: Intent, query word
 
 **Kind filter**:
 A restriction on the **kinds** of **schema elements** eligible for a search. A field-only search excludes `RepositoryConnection` itself but can still find `Repository.forks`.
@@ -122,7 +132,7 @@ A field, **fragment spread**, or inline fragment in an **operation** or fragment
 The alias of a field **selection**, or the field name when there is no alias. The query requests `forks` under the key `copies`, but `nodes` keeps its own name.
 
 **Type condition**:
-The type that determines where a fragment applies. In `fragment RepoName on Repository`, the condition `on Repository` limits the fragment to repositories.
+The type that determines where a fragment applies, such as `on Repository` in `fragment RepoName on Repository`. In a **field path**, a **path step** such as `... on Commit` narrows the selection to that type.
 
 **Fragment spread**:
 A **selection** that uses a named fragment at a particular point in an **operation** or another fragment. The two `...RepoName` spreads request the original repository's name and each fork's name.

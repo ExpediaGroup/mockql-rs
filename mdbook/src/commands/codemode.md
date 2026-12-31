@@ -175,8 +175,9 @@ Replace `/data/github.graphql` with the absolute path to your file.
 ```
 
 MockQL loads the schema on the first tool call and keeps it until restart.
-Call `search` with `{}` for the Rhai API. The
-[Code Mode reference](../codemode-reference.md#mcp-tools) describes both MCP tools.
+The [Code Mode reference](../codemode-reference.md#mcp-tools) describes all
+three MCP tools. If you're upgrading from v0.10.0, replace `search({})` with
+`reference({})` to get the Rhai API. `search` now requires a `query`.
 
 <div id="build-and-validate-the-query"></div>
 <div id="validate-the-request-offline"></div>

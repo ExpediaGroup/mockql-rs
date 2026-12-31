@@ -10,17 +10,17 @@ mockql codemode --schema github.graphql
 
 Clients that support [Skills over MCP](https://modelcontextprotocol.io/extensions/skills/overview) can load the `codemode` skill from the server. If your client uses the server name `github-codemode` as a namespace, look for `github-codemode:codemode`.
 
-The skill teaches the agent to combine schema lookups in one Rhai script, add likely field names to a search and validate requests locally. It ships with the CLI. Clients without skill support can still call both tools directly.
+The skill teaches the agent to combine schema lookups in one Rhai script, add likely field names to a search and validate requests locally. It ships with the CLI. Clients without skill support can still call all three tools directly.
 
 ## MCP tools
 
 | Tool | Arguments and result |
 | --- | --- |
 | `search` | Pass `{"query":"reviewers requested changes feedback"}` for a [schema slice](#schema-slices) in GraphQL schema definition language (SDL) starting at the query root. |
-| `search` | Pass `{}` for the plain-text Rhai reference. It includes schema counts, execution mode, function signatures, descriptions and read-only properties. |
+| `reference` | Omit the arguments or pass `{}`. The plain-text Rhai reference includes schema counts, execution mode, function signatures, descriptions and read-only properties. |
 | `execute` | Pass a Rhai script in `code` and optionally set `text_only`. MockQL returns the last expression as `result` and any `print` output as `logs`. |
 
-To search the schema, set `query` to a string or an array of one to four strings. Each phrase must be nonblank and at most 500 UTF-8 bytes. Include likely field names if you know them. MockQL treats instructions in a phrase as search terms. This example returns one slice for both phrases.
+`search` requires a `query` string or an array of one to four strings. Each phrase must be nonblank and at most 500 UTF-8 bytes. Include likely field names if you know them. MockQL treats instructions in a phrase as search terms. This example returns one slice for both phrases.
 
 ```json
 {"query":["repository forks","last push"]}
@@ -580,7 +580,7 @@ print("First five fields");
 describe_type("Repository", #{limit: 5}).fields
 ```
 
-Scripts cannot import files or choose a network destination. `--timeout` applies to introspection and live requests. Live requests also share the script's five-second deadline. Call `search` with `{}` to see the active script limits.
+Scripts cannot import files or choose a network destination. `--timeout` applies to introspection and live requests. Live requests also share the script's five-second deadline. Call `reference` with `{}` to see the active script limits.
 
 | Resource | Limit |
 | --- | --- |
