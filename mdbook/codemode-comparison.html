@@ -1,0 +1,109 @@
+<figure id="compare-tool-calls" class="schema-trace" aria-label="Building a validated GraphQL request for GitHub">
+  <figcaption class="trace-prompt">How many total comments did each merged pull request in the octocat/example repository receive?</figcaption>
+  <div class="trace-lanes">
+    <section aria-label="Tool calling">
+      <header>Tool calling</header>
+      <ol role="list">
+        <li data-at="0">
+          <div class="trace-action">Inspect <code class="nohighlight">Query</code></div>
+          <samp data-at="14">repository(name:, owner:) → Repository</samp>
+        </li>
+        <li data-at="21">
+          <div class="trace-action">Inspect <code class="nohighlight">Repository</code></div>
+          <samp data-at="35">pullRequests(first:, states:) → PullRequestConnection</samp>
+        </li>
+        <li data-at="42">
+          <div class="trace-action">Inspect <code class="nohighlight">PullRequestState</code></div>
+          <samp data-at="56">CLOSED, MERGED, OPEN</samp>
+        </li>
+        <li data-at="63">
+          <div class="trace-action">Inspect <code class="nohighlight">PullRequestConnection</code></div>
+          <samp data-at="77">nodes → [PullRequest]</samp>
+        </li>
+        <li data-at="84">
+          <div class="trace-action">Inspect <code class="nohighlight">PullRequest</code></div>
+          <samp data-at="98">number, title, totalCommentsCount</samp>
+        </li>
+        <li data-at="105">
+          <div class="trace-action">Validate <code class="nohighlight">query + variables</code></div>
+          <samp data-at="119">No errors</samp>
+        </li>
+      </ol>
+      <footer><span class="trace-meter"></span><span class="trace-count">6 tool calls</span></footer>
+    </section>
+    <section aria-label="Code Mode">
+      <header>Code Mode</header>
+      <ol role="list">
+        <li data-at="0">
+          <div class="trace-action">Execute <code class="nohighlight">{ code }</code></div>
+          <code class="trace-script nohighlight"><em>let</em> q = <b>query_examples</b>(<i>`
+  repository pull requests
+  MERGED number title
+  total comments count
+`</i>)[0].query;
+q.<b>replace</b>(<i>"pullRequests("</i>,
+  <i>"pullRequests(first: 10, "</i>);
+<em>let</em> req = #{
+  query: q,
+  variables: #{
+    owner: <i>"octocat"</i>,
+    name: <i>"example"</i>
+  }
+};
+<em>let</em> errors = <b>validate_request</b>(req);
+<em>if</em> !errors.<b>is_empty</b>() {
+  <em>throw</em> errors;
+}
+req</code>
+          <samp data-at="70">Validated query + variables</samp>
+        </li>
+      </ol>
+      <footer><span class="trace-meter"></span><span class="trace-count">1 tool call</span></footer>
+    </section>
+  </div>
+  <div class="trace-controls" hidden>
+    <button type="button" aria-label="Play comparison" class="trace-play">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3 17 10 6 17Z"/><path d="M5 3H9V17H5ZM12 3H16V17H12Z"/></svg>
+    </button>
+    <input type="range" min="0" max="126" value="126" aria-label="Comparison progress">
+    <button type="button" aria-label="Replay comparison" class="trace-replay">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3v5h5M3.5 8a7 7 0 1 1 .4 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button type="button" class="trace-sound" aria-label="Mute sound" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M2 7h4l5-4v14l-5-4H2Z"/>
+        <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <path d="M14 7q2 3 0 6M16.5 4.5q4 5.5 0 11"/>
+          <path d="m14 8 4 4m0-4-4 4"/>
+        </g>
+      </svg>
+    </button>
+  </div>
+  <div class="trace-output">
+    <div>
+      <header>GraphQL operation</header>
+      <code class="nohighlight trace-query"><em>query</em>($name: <b>String!</b>,<span class="trace-wrap"> $owner: <b>String!</b>) {</span>
+  repository(name: $name,<span class="trace-wrap"> owner: $owner) {</span>
+    pullRequests(first: <i>10</i>,<span class="trace-wrap"> states: <i>MERGED</i>) {</span>
+      nodes {
+        number
+        title
+        <b>totalCommentsCount</b>
+      }
+    }
+  }
+}</code>
+    </div>
+    <div>
+      <header>Variables</header>
+      <code class="nohighlight trace-variables">{
+  <i>"name"</i>: <i>"example"</i>,
+  <i>"owner"</i>: <i>"octocat"</i>
+}</code>
+      <header>Mock repository result</header>
+      <samp data-at="123">#3    14 comments
+#7    10 comments
+#10    0 comments</samp>
+    </div>
+  </div>
+</figure>

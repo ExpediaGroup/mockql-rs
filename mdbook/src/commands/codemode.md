@@ -1,119 +1,205 @@
-# Build a GraphQL query with Code Mode
+<div id="build-a-graphql-query-with-code-mode"></div>
+<div id="graphql-schema-access-for-ai-agents"></div>
+<div id="why-use-code-mode"></div>
+<div id="when-fine-tuning-helps"></div>
 
-Build a query that lists the characters in *A New Hope* and each character's homeworld. Use the public [Star Wars API](https://swapi-graphql.netlify.app/) (SWAPI). You don't need a schema file or an API token.
+# Code Mode for GraphQL schemas
+
+[Code Mode](https://anoma.ly/notes/codemode/) gives your AI agent a
+[sandbox](../codemode-reference.md#results-and-limits) where it can run code
+against your GraphQL schema. In one [Rhai](https://rhai.rs/book/) script,
+the agent can combine MockQL’s built-in functions to search for fields,
+inspect types, draft a query, and validate its variables. In live mode, MockQL
+introspects your endpoint and lets the script run validated queries.
+
+You can connect a coding agent to an unfamiliar schema with one command.
+The agent discovers what the schema supports at runtime, so you don’t need
+to fine-tune a model, generate embeddings, or build a tool for each question.
+
+{{#include ../../codemode-comparison.html}}
+
+In this example, the agent replaces five type lookups and a validation call
+with one `execute` call. The script finds `totalCommentsCount` and returns
+only the validated query and variables. GitHub’s 1.5 MB schema and the
+intermediate results stay out of the model’s context. The [benchmark repository](https://github.com/graphql/ai-wg/blob/552a5d7bccf6c866a5c08e23b95a5c7ab259f388/benchmark/evaluation/src/queries/all-schemas/gh-ext-017.yaml)
+has three merged pull requests, so one page covers them all.
+
+## Benchmarks
+
+Agents used **31% to 41% fewer chat tokens** with MockQL v0.10.0 than
+with the GraphQL AI working group’s schema slicer. We configured the slicer
+to select parts of the schema using local Qwen3 embeddings. The trials
+didn’t establish a difference in task success or median response time.
+
+<figure class="bench-plot agent-plot" hidden>
+  <figcaption>
+    <span>Agent trials</span>
+    <select aria-label="Agent metric">
+      <option>Chat tokens</option>
+      <option>Successful trials</option>
+      <option>Median time</option>
+      <option>95th percentile time</option>
+      <option>Mean tool calls</option>
+    </select>
+    <select aria-label="Agent model">
+      <option>Both models</option>
+      <option>DeepSeek v4.1-1214</option>
+      <option>Claude Haiku 5.5</option>
+    </select>
+  </figcaption>
+  <div class="bench-bars" aria-live="polite"></div>
+</figure>
+
+DeepSeek v4.1-1214 and Claude Haiku 5.5 each tried 40 tasks per group
+with both methods. The new short prompts contained one or two words.
+
+<details id="codemode-agent-results">
+<summary>Trial results and scoring</summary>
+
+For full questions, the agent had to run a query that returned data and
+give the correct answer. For keywords and short prompts, the submitted
+query had to validate, return data without errors, and cover every
+required schema member.
+
+Token totals include input, output, and cached tokens across all trials,
+including failures. They exclude embedding tokens. Times include retries.
+Calls include the final submission.
+
+**Both models**
+
+| Prompt | Method | Chat tokens | Successes | Median | p95 | Mean calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Full questions | MockQL | 3,140,879 | 53/80 | 3.84 s | 8.34 s | 3.75 |
+| Full questions | Slicer | 4,573,794 | 52/80 | 4.15 s | 10.37 s | 3.83 |
+| Keywords | MockQL | 4,261,797 | 36/80 | 7.14 s | 14.41 s | 5.91 |
+| Keywords | Slicer | 7,228,034 | 34/80 | 7.38 s | 12.78 s | 4.79 |
+| New short prompts | MockQL | 3,383,152 | 24/80 | 4.93 s | 9.16 s | 4.96 |
+| New short prompts | Slicer | 4,929,908 | 23/80 | 5.38 s | 9.90 s | 4.41 |
+
+**DeepSeek v4.1-1214**
+
+| Prompt | Method | Chat tokens | Successes | Median | p95 | Mean calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Full questions | MockQL | 1,026,431 | 29/40 | 2.30 s | 6.58 s | 3.95 |
+| Full questions | Slicer | 1,717,626 | 27/40 | 2.56 s | 5.75 s | 3.93 |
+| Keywords | MockQL | 2,145,236 | 20/40 | 6.74 s | 14.22 s | 7.70 |
+| Keywords | Slicer | 3,945,001 | 18/40 | 5.67 s | 12.78 s | 5.68 |
+| New short prompts | MockQL | 1,670,746 | 12/40 | 3.95 s | 8.90 s | 6.23 |
+| New short prompts | Slicer | 2,842,447 | 10/40 | 4.10 s | 9.66 s | 5.15 |
+
+**Claude Haiku 5.5**
+
+| Prompt | Method | Chat tokens | Successes | Median | p95 | Mean calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Full questions | MockQL | 2,114,448 | 24/40 | 4.89 s | 9.51 s | 3.55 |
+| Full questions | Slicer | 2,856,168 | 25/40 | 5.12 s | 10.75 s | 3.73 |
+| Keywords | MockQL | 2,116,561 | 16/40 | 7.60 s | 14.41 s | 4.13 |
+| Keywords | Slicer | 3,283,033 | 16/40 | 8.01 s | 12.58 s | 3.90 |
+| New short prompts | MockQL | 1,712,406 | 12/40 | 5.52 s | 9.49 s | 3.70 |
+| New short prompts | Slicer | 2,087,461 | 13/40 | 5.98 s | 9.90 s | 3.68 |
+
+On keywords, agents made more calls with MockQL, and the 95th percentile
+response time (p95) rose by 1.62 seconds across both models.
+
+</details>
+
+### Schema search
+
+A search counts as complete when one excerpt contains every required
+schema member. We tested four versions of the same 408 public tasks.
+
+<figure class="bench-plot search-plot" hidden>
+  <figcaption>Complete searches <span>One square per task</span> <select aria-label="Search input"></select></figcaption>
+  <div class="bench-pair" aria-live="polite"></div>
+  <div class="bench-matrix" aria-hidden="true"></div>
+  <div class="bench-key" aria-live="polite"></div>
+  <div class="bench-net" aria-live="polite"></div>
+</figure>
+
+<details id="codemode-search-results">
+<summary>Search results by prompt length</summary>
+
+For the one- and two-word searches, we shuffled each keyword list and kept
+the first one or two words.
+
+| Input | MockQL | Slicer | Both | MockQL only | Slicer only | Neither |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| One word | 259 | 193 | 173 | 86 | 20 | 129 |
+| Two words | 332 | 281 | 257 | 75 | 24 | 52 |
+| Keywords | 397 | 369 | 366 | 31 | 3 | 8 |
+| Full question | 391 | 367 | 359 | 32 | 8 | 9 |
+
+</details>
+
+We used the public tasks during development. On 300 new short prompts
+for the same five APIs, MockQL returned 281 complete excerpts and the
+slicer returned 274. The difference was inconclusive.
+
+The [benchmark report](https://github.com/ExpediaGroup/mockql-rs/blob/v0.10.0/docs/codemode-benchmark.md)
+includes the scoring rules, confidence intervals, and results for other
+embedding strategies.
 
 ## Connect an MCP client
 
-Add this server to your MCP client. The client starts `mockql codemode`, which reads the SWAPI schema on the first tool call and keeps it until the server exits.
+After you [install MockQL](https://github.com/ExpediaGroup/mockql-rs/blob/v0.10.0/README.md#install),
+you can connect your agent through the Model Context Protocol (MCP).
+For example, run this command in the directory that contains `schema.graphql`
+to register MockQL with [Codex](https://developers.openai.com/codex/mcp/).
+
+```bash
+codex mcp add mockql -- mockql codemode --schema "$PWD/schema.graphql"
+```
+
+To try the example above, download the GitHub benchmark schema and use
+`github.graphql` in place of `schema.graphql`.
+
+```bash
+curl -fsSL -o github.graphql \
+  https://raw.githubusercontent.com/graphql/ai-wg/552a5d7bccf6c866a5c08e23b95a5c7ab259f388/benchmark/evaluation/src/schemas/github/schema.graphql
+```
+
+<div id="use-your-own-schema"></div>
+
+If your client uses an `mcpServers` configuration, add the following entry.
+Replace `/data/github.graphql` with the absolute path to your file.
 
 ```json
 {
-	"mcpServers": {
-		"mockql": {
-			"command": "mockql",
-			"args": [
-				"codemode",
-				"--graphql-url",
-				"https://swapi-graphql.netlify.app/graphql"
-			]
-		}
-	}
+  "mcpServers": {
+    "github-codemode": {
+      "command": "mockql",
+      "args": ["codemode", "--schema", "/data/github.graphql"]
+    }
+  }
 }
 ```
 
-## From a question to a validated query
+MockQL loads the schema on the first tool call and keeps it until restart.
+Call `search` with `{}` for the Rhai API. The
+[Code Mode reference](../codemode-reference.md#mcp-tools) describes both MCP tools.
 
-Start with one MCP `search` call. You can use short keywords such as `{"query":"film characters homeworld"}`, split separate topics into `{"query":["film characters","person homeworld"]}` or send the whole question.
+<div id="build-and-validate-the-query"></div>
+<div id="validate-the-request-offline"></div>
+<div id="before-you-run-a-live-query"></div>
 
-```json
-{
-	"query": "Which characters appear in the film A New Hope, and what are their homeworlds?"
-}
-```
+### Schema access and live data
 
-The [schema slice](../codemode-reference.md#schema-slices) shows fields and their return types. Use `film` for a single film. The film lists planets and characters separately. To pair each character with their homeworld, select `homeworld` on the character.
+| Server option | What the agent can do |
+| --- | --- |
+| `--schema` | Inspect a local schema and [validate requests offline](../codemode-reference.md#operation-validation). |
+| `--graphql-url` | Inspect the schema through introspection and [run validated queries](../codemode-reference.md#live-operations) with your credentials. |
 
-```text
-film(filmID: "1")
-├── planetConnection → planets       Planets in the film
-└── characterConnection → characters
-    ├── name                         Character's name
-    └── homeworld → name             Character's homeworld
-```
-
-### Check missing details
-
-If the slice leaves out a field or type, check several exact names at once. Call `execute` with this [Rhai](https://rhai.rs/book/) script.
-
-```json
-{
-	"code": "inspect_schema([\"Root.film\", \"Film.characterConnection\", \"FilmCharactersConnection.characters\", \"Person.homeworld\"])"
-}
-```
-
-The [result map](../codemode-reference.md#batch-lookups) pairs each coordinate with its field signature. `characters` returns a list of `Person` objects. Each `Person` has a `homeworld` field of type `Planet`. If you don't know the exact names, use [ranked search](../codemode-reference.md#schema-search) to get the best matches and their signatures.
-
-```rhai
-search_schema("person homeworld", #{kinds: ["field"], limit: 5})
-  .map(|hit| [hit.coordinate, hit.signature])
-```
-
-### Find the path to each character
-
-Pass each script below as `code` to a separate `execute` call. SWAPI calls its query root `Root`. Get the `film` field definition and find the shortest path from its return type to `Person`. A path to `Planet` would go through `planetConnection` and skip the characters.
-
-```rhai
-let film = get_field("Root", "film");
-shortest_path(film.type.named_type, "Person")
-```
-
-The result lists the fields to select under `film`, in order:
+For live GitHub access, replace the server's `args` with the following
+array. Use a token scoped to the repositories you need and keep it out
+of shared configuration.
 
 ```json
 [
-	"characterConnection",
-	"characters"
+  "codemode",
+  "--graphql-url", "https://api.github.com/graphql",
+  "--header", "Authorization: Bearer YOUR_TOKEN"
 ]
 ```
 
-### Build and validate the query
-
-If you know the fields, [`draft_query`](../codemode-reference.md#query-drafts) adds typed variables for any missing required field arguments. Keep optional arguments such as `filmID` in the query to specify which record you want.
-
-```rhai
-draft_query(`{ film(filmID: "1") { characterConnection { characters { name homeworld { name } } } } }`)
-```
-
-Start with `name` and `homeworld { name }`. Wrap that selection in `characters`, then in `characterConnection`. The script reads both names from the path. It supplies `filmID: "1"` because `shortest_path` omits arguments.
-
-```rhai
-let film = get_field("Root", "film");
-let path = shortest_path(film.type.named_type, "Person");
-let selection = "name homeworld { name }";
-path.reverse();
-for step in path {
-	selection = `${step} { ${selection} }`;
-}
-let source = `query CharacterHomeworlds {
-	${film.name}(filmID: "1") { title ${selection} }
-}`;
-print_ast(parse(source))
-```
-
-`parse` checks the query against the schema. `print_ast` returns the query below. Neither function sends the query to SWAPI.
-
-```graphql
-query CharacterHomeworlds {
-	film(filmID: "1") {
-		title
-		characterConnection {
-			characters {
-				name
-				homeworld {
-					name
-				}
-			}
-		}
-	}
-}
-```
+MockQL sends the header with introspection and each live request.
+Mutations require `--allow-mutations`.

@@ -9,4 +9,5 @@ git-repository-url = "https://github.com/ExpediaGroup/mockql-rs"
 git-repository-icon = "fab-github"
 edit-url-template = "https://github.com/ExpediaGroup/mockql-rs/edit/main/mdbook/src/{path}"
 default-theme = "navy"
-additional-js = ["languages.js"]
+additional-js = ["languages.js", "codemode.js"]
+additional-css = ["codemode.css"]
