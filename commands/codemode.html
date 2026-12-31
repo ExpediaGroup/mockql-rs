@@ -28,6 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../codemode-2cd9dc21.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -35,7 +36,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-92f4191e.js";
+            window.path_to_searchindex_js = "../searchindex-977b1377.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-1f2d5a1c.js"></script>
@@ -180,89 +181,367 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h1 id="build-a-graphql-query-with-code-mode"><a class="header" href="#build-a-graphql-query-with-code-mode">Build a GraphQL query with Code Mode</a></h1>
-<p>Build a query that lists the characters in <em>A New Hope</em> and each character’s homeworld. Use the public <a href="https://swapi-graphql.netlify.app/">Star Wars API</a> (SWAPI). You don’t need a schema file or an API token.</p>
+                        <div id="build-a-graphql-query-with-code-mode"></div>
+
+<div id="graphql-schema-access-for-ai-agents"></div>
+
+<div id="why-use-code-mode"></div>
+
+<div id="when-fine-tuning-helps"></div>
+
+<h1 id="code-mode-for-graphql-schemas"><a class="header" href="#code-mode-for-graphql-schemas">Code Mode for GraphQL schemas</a></h1>
+<p><a href="https://anoma.ly/notes/codemode/">Code Mode</a> gives your AI agent a
+<a href="../codemode-reference.html#results-and-limits">sandbox</a> where it can run code
+against your GraphQL schema. In one <a href="https://rhai.rs/book/">Rhai</a> script,
+the agent can combine MockQL’s built-in functions to search for fields,
+inspect types, draft a query, and validate its variables. In live mode, MockQL
+introspects your endpoint and lets the script run validated queries.</p>
+<p>You can connect a coding agent to an unfamiliar schema with one command.
+The agent discovers what the schema supports at runtime, so you don’t need
+to fine-tune a model, generate embeddings, or build a tool for each question.</p>
+<figure id="compare-tool-calls" class="schema-trace" aria-label="Building a validated GraphQL request for GitHub">
+  <figcaption class="trace-prompt">How many total comments did each merged pull request in the octocat/example repository receive?</figcaption>
+  
+<div class="trace-lanes">
+    <section aria-label="Tool calling">
+      <header>Tool calling</header>
+      
+<ol role="list">
+        
+<li data-at="0">
+          
+<div class="trace-action">Inspect <code class="nohighlight">Query</code></div>
+
+          <samp data-at="14">repository(name:, owner:) → Repository</samp>
+        </li>
+
+        
+<li data-at="21">
+          
+<div class="trace-action">Inspect <code class="nohighlight">Repository</code></div>
+
+          <samp data-at="35">pullRequests(first:, states:) → PullRequestConnection</samp>
+        </li>
+
+        
+<li data-at="42">
+          
+<div class="trace-action">Inspect <code class="nohighlight">PullRequestState</code></div>
+
+          <samp data-at="56">CLOSED, MERGED, OPEN</samp>
+        </li>
+
+        
+<li data-at="63">
+          
+<div class="trace-action">Inspect <code class="nohighlight">PullRequestConnection</code></div>
+
+          <samp data-at="77">nodes → [PullRequest]</samp>
+        </li>
+
+        
+<li data-at="84">
+          
+<div class="trace-action">Inspect <code class="nohighlight">PullRequest</code></div>
+
+          <samp data-at="98">number, title, totalCommentsCount</samp>
+        </li>
+
+        
+<li data-at="105">
+          
+<div class="trace-action">Validate <code class="nohighlight">query + variables</code></div>
+
+          <samp data-at="119">No errors</samp>
+        </li>
+
+      </ol>
+
+      <footer><span class="trace-meter"></span><span class="trace-count">6 tool calls</span></footer>
+    </section>
+    <section aria-label="Code Mode">
+      <header>Code Mode</header>
+      
+<ol role="list">
+        
+<li data-at="0">
+          
+<div class="trace-action">Execute <code class="nohighlight">{ code }</code></div>
+
+          <code class="trace-script nohighlight"><em>let</em> q = <b>query_examples</b>(<i>`
+  repository pull requests
+  MERGED number title
+  total comments count
+`</i>)[0].query;
+q.<b>replace</b>(<i>"pullRequests("</i>,
+  <i>"pullRequests(first: 10, "</i>);
+<em>let</em> req = #{
+  query: q,
+  variables: #{
+    owner: <i>"octocat"</i>,
+    name: <i>"example"</i>
+  }
+};
+<em>let</em> errors = <b>validate_request</b>(req);
+<em>if</em> !errors.<b>is_empty</b>() {
+  <em>throw</em> errors;
+}
+req</code>
+          <samp data-at="70">Validated query + variables</samp>
+        </li>
+
+      </ol>
+
+      <footer><span class="trace-meter"></span><span class="trace-count">1 tool call</span></footer>
+    </section>
+  </div>
+
+  
+<div class="trace-controls" hidden="">
+    <button type="button" aria-label="Play comparison" class="trace-play">
+      <svg viewbox="0 0 20 20" aria-hidden="true"><path d="M6 3 17 10 6 17Z" /><path d="M5 3H9V17H5ZM12 3H16V17H12Z" /></svg>
+    </button>
+    <input type="range" min="0" max="126" value="126" aria-label="Comparison progress">
+    <button type="button" aria-label="Replay comparison" class="trace-replay">
+      <svg viewbox="0 0 20 20" aria-hidden="true"><path d="M3 3v5h5M3.5 8a7 7 0 1 1 .4 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+    <button type="button" class="trace-sound" aria-label="Mute sound" hidden="">
+      <svg viewbox="0 0 20 20" aria-hidden="true">
+        <path d="M2 7h4l5-4v14l-5-4H2Z" />
+        <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <path d="M14 7q2 3 0 6M16.5 4.5q4 5.5 0 11" />
+          <path d="m14 8 4 4m0-4-4 4" />
+        </g>
+      </svg>
+    </button>
+  </div>
+
+  
+<div class="trace-output">
+    
+<div>
+      <header>GraphQL operation</header>
+      <code class="nohighlight trace-query"><em>query</em>($name: <b>String!</b>,<span class="trace-wrap"> $owner: <b>String!</b>) {</span>
+  repository(name: $name,<span class="trace-wrap"> owner: $owner) {</span>
+    pullRequests(first: <i>10</i>,<span class="trace-wrap"> states: <i>MERGED</i>) {</span>
+      nodes {
+        number
+        title
+        <b>totalCommentsCount</b>
+      }
+    }
+  }
+}</code>
+    </div>
+
+    
+<div>
+      <header>Variables</header>
+      <code class="nohighlight trace-variables">{
+  <i>"name"</i>: <i>"example"</i>,
+  <i>"owner"</i>: <i>"octocat"</i>
+}</code>
+      <header>Mock repository result</header>
+      <samp data-at="123">#3    14 comments
+#7    10 comments
+#10    0 comments</samp>
+    </div>
+
+  </div>
+
+</figure>
+<p>In this example, the agent replaces five type lookups and a validation call
+with one <code>execute</code> call. The script finds <code>totalCommentsCount</code> and returns
+only the validated query and variables. GitHub’s 1.5 MB schema and the
+intermediate results stay out of the model’s context. The <a href="https://github.com/graphql/ai-wg/blob/552a5d7bccf6c866a5c08e23b95a5c7ab259f388/benchmark/evaluation/src/queries/all-schemas/gh-ext-017.yaml">benchmark repository</a>
+has three merged pull requests, so one page covers them all.</p>
+<h2 id="benchmarks"><a class="header" href="#benchmarks">Benchmarks</a></h2>
+<p>Agents used <strong>31% to 41% fewer chat tokens</strong> with MockQL v0.10.0 than
+with the GraphQL AI working group’s schema slicer. We configured the slicer
+to select parts of the schema using local Qwen3 embeddings. The trials
+didn’t establish a difference in task success or median response time.</p>
+<figure class="bench-plot agent-plot" hidden="">
+  <figcaption>
+    <span>Agent trials</span>
+    <select aria-label="Agent metric">
+      <option>Chat tokens</option>
+      <option>Successful trials</option>
+      <option>Median time</option>
+      <option>95th percentile time</option>
+      <option>Mean tool calls</option>
+    </select>
+    <select aria-label="Agent model">
+      <option>Both models</option>
+      <option>DeepSeek v4.1-1214</option>
+      <option>Claude Haiku 5.5</option>
+    </select>
+  </figcaption>
+  
+<div class="bench-bars" aria-live="polite"></div>
+
+</figure>
+<p>DeepSeek v4.1-1214 and Claude Haiku 5.5 each tried 40 tasks per group
+with both methods. The new short prompts contained one or two words.</p>
+<details id="codemode-agent-results">
+<summary>Trial results and scoring</summary>
+<p>For full questions, the agent had to run a query that returned data and
+give the correct answer. For keywords and short prompts, the submitted
+query had to validate, return data without errors, and cover every
+required schema member.</p>
+<p>Token totals include input, output, and cached tokens across all trials,
+including failures. They exclude embedding tokens. Times include retries.
+Calls include the final submission.</p>
+<p><strong>Both models</strong></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Prompt</th><th>Method</th><th style="text-align: right">Chat tokens</th><th style="text-align: right">Successes</th><th style="text-align: right">Median</th><th style="text-align: right">p95</th><th style="text-align: right">Mean calls</th></tr>
+</thead>
+<tbody>
+<tr><td>Full questions</td><td>MockQL</td><td style="text-align: right">3,140,879</td><td style="text-align: right">53/80</td><td style="text-align: right">3.84 s</td><td style="text-align: right">8.34 s</td><td style="text-align: right">3.75</td></tr>
+<tr><td>Full questions</td><td>Slicer</td><td style="text-align: right">4,573,794</td><td style="text-align: right">52/80</td><td style="text-align: right">4.15 s</td><td style="text-align: right">10.37 s</td><td style="text-align: right">3.83</td></tr>
+<tr><td>Keywords</td><td>MockQL</td><td style="text-align: right">4,261,797</td><td style="text-align: right">36/80</td><td style="text-align: right">7.14 s</td><td style="text-align: right">14.41 s</td><td style="text-align: right">5.91</td></tr>
+<tr><td>Keywords</td><td>Slicer</td><td style="text-align: right">7,228,034</td><td style="text-align: right">34/80</td><td style="text-align: right">7.38 s</td><td style="text-align: right">12.78 s</td><td style="text-align: right">4.79</td></tr>
+<tr><td>New short prompts</td><td>MockQL</td><td style="text-align: right">3,383,152</td><td style="text-align: right">24/80</td><td style="text-align: right">4.93 s</td><td style="text-align: right">9.16 s</td><td style="text-align: right">4.96</td></tr>
+<tr><td>New short prompts</td><td>Slicer</td><td style="text-align: right">4,929,908</td><td style="text-align: right">23/80</td><td style="text-align: right">5.38 s</td><td style="text-align: right">9.90 s</td><td style="text-align: right">4.41</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>DeepSeek v4.1-1214</strong></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Prompt</th><th>Method</th><th style="text-align: right">Chat tokens</th><th style="text-align: right">Successes</th><th style="text-align: right">Median</th><th style="text-align: right">p95</th><th style="text-align: right">Mean calls</th></tr>
+</thead>
+<tbody>
+<tr><td>Full questions</td><td>MockQL</td><td style="text-align: right">1,026,431</td><td style="text-align: right">29/40</td><td style="text-align: right">2.30 s</td><td style="text-align: right">6.58 s</td><td style="text-align: right">3.95</td></tr>
+<tr><td>Full questions</td><td>Slicer</td><td style="text-align: right">1,717,626</td><td style="text-align: right">27/40</td><td style="text-align: right">2.56 s</td><td style="text-align: right">5.75 s</td><td style="text-align: right">3.93</td></tr>
+<tr><td>Keywords</td><td>MockQL</td><td style="text-align: right">2,145,236</td><td style="text-align: right">20/40</td><td style="text-align: right">6.74 s</td><td style="text-align: right">14.22 s</td><td style="text-align: right">7.70</td></tr>
+<tr><td>Keywords</td><td>Slicer</td><td style="text-align: right">3,945,001</td><td style="text-align: right">18/40</td><td style="text-align: right">5.67 s</td><td style="text-align: right">12.78 s</td><td style="text-align: right">5.68</td></tr>
+<tr><td>New short prompts</td><td>MockQL</td><td style="text-align: right">1,670,746</td><td style="text-align: right">12/40</td><td style="text-align: right">3.95 s</td><td style="text-align: right">8.90 s</td><td style="text-align: right">6.23</td></tr>
+<tr><td>New short prompts</td><td>Slicer</td><td style="text-align: right">2,842,447</td><td style="text-align: right">10/40</td><td style="text-align: right">4.10 s</td><td style="text-align: right">9.66 s</td><td style="text-align: right">5.15</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Claude Haiku 5.5</strong></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Prompt</th><th>Method</th><th style="text-align: right">Chat tokens</th><th style="text-align: right">Successes</th><th style="text-align: right">Median</th><th style="text-align: right">p95</th><th style="text-align: right">Mean calls</th></tr>
+</thead>
+<tbody>
+<tr><td>Full questions</td><td>MockQL</td><td style="text-align: right">2,114,448</td><td style="text-align: right">24/40</td><td style="text-align: right">4.89 s</td><td style="text-align: right">9.51 s</td><td style="text-align: right">3.55</td></tr>
+<tr><td>Full questions</td><td>Slicer</td><td style="text-align: right">2,856,168</td><td style="text-align: right">25/40</td><td style="text-align: right">5.12 s</td><td style="text-align: right">10.75 s</td><td style="text-align: right">3.73</td></tr>
+<tr><td>Keywords</td><td>MockQL</td><td style="text-align: right">2,116,561</td><td style="text-align: right">16/40</td><td style="text-align: right">7.60 s</td><td style="text-align: right">14.41 s</td><td style="text-align: right">4.13</td></tr>
+<tr><td>Keywords</td><td>Slicer</td><td style="text-align: right">3,283,033</td><td style="text-align: right">16/40</td><td style="text-align: right">8.01 s</td><td style="text-align: right">12.58 s</td><td style="text-align: right">3.90</td></tr>
+<tr><td>New short prompts</td><td>MockQL</td><td style="text-align: right">1,712,406</td><td style="text-align: right">12/40</td><td style="text-align: right">5.52 s</td><td style="text-align: right">9.49 s</td><td style="text-align: right">3.70</td></tr>
+<tr><td>New short prompts</td><td>Slicer</td><td style="text-align: right">2,087,461</td><td style="text-align: right">13/40</td><td style="text-align: right">5.98 s</td><td style="text-align: right">9.90 s</td><td style="text-align: right">3.68</td></tr>
+</tbody>
+</table>
+</div>
+<p>On keywords, agents made more calls with MockQL, and the 95th percentile
+response time (p95) rose by 1.62 seconds across both models.</p>
+</details>
+<h3 id="schema-search"><a class="header" href="#schema-search">Schema search</a></h3>
+<p>A search counts as complete when one excerpt contains every required
+schema member. We tested four versions of the same 408 public tasks.</p>
+<figure class="bench-plot search-plot" hidden="">
+  <figcaption>Complete searches <span>One square per task</span> <select aria-label="Search input"></select></figcaption>
+  
+<div class="bench-pair" aria-live="polite"></div>
+
+  
+<div class="bench-matrix" aria-hidden="true"></div>
+
+  
+<div class="bench-key" aria-live="polite"></div>
+
+  
+<div class="bench-net" aria-live="polite"></div>
+
+</figure>
+<details id="codemode-search-results">
+<summary>Search results by prompt length</summary>
+<p>For the one- and two-word searches, we shuffled each keyword list and kept
+the first one or two words.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Input</th><th style="text-align: right">MockQL</th><th style="text-align: right">Slicer</th><th style="text-align: right">Both</th><th style="text-align: right">MockQL only</th><th style="text-align: right">Slicer only</th><th style="text-align: right">Neither</th></tr>
+</thead>
+<tbody>
+<tr><td>One word</td><td style="text-align: right">259</td><td style="text-align: right">193</td><td style="text-align: right">173</td><td style="text-align: right">86</td><td style="text-align: right">20</td><td style="text-align: right">129</td></tr>
+<tr><td>Two words</td><td style="text-align: right">332</td><td style="text-align: right">281</td><td style="text-align: right">257</td><td style="text-align: right">75</td><td style="text-align: right">24</td><td style="text-align: right">52</td></tr>
+<tr><td>Keywords</td><td style="text-align: right">397</td><td style="text-align: right">369</td><td style="text-align: right">366</td><td style="text-align: right">31</td><td style="text-align: right">3</td><td style="text-align: right">8</td></tr>
+<tr><td>Full question</td><td style="text-align: right">391</td><td style="text-align: right">367</td><td style="text-align: right">359</td><td style="text-align: right">32</td><td style="text-align: right">8</td><td style="text-align: right">9</td></tr>
+</tbody>
+</table>
+</div>
+</details>
+<p>We used the public tasks during development. On 300 new short prompts
+for the same five APIs, MockQL returned 281 complete excerpts and the
+slicer returned 274. The difference was inconclusive.</p>
+<p>The <a href="https://github.com/ExpediaGroup/mockql-rs/blob/v0.10.0/docs/codemode-benchmark.md">benchmark report</a>
+includes the scoring rules, confidence intervals, and results for other
+embedding strategies.</p>
 <h2 id="connect-an-mcp-client"><a class="header" href="#connect-an-mcp-client">Connect an MCP client</a></h2>
-<p>Add this server to your MCP client. The client starts <code>mockql codemode</code>, which reads the SWAPI schema on the first tool call and keeps it until the server exits.</p>
+<p>After you <a href="https://github.com/ExpediaGroup/mockql-rs/blob/v0.10.0/README.md#install">install MockQL</a>,
+you can connect your agent through the Model Context Protocol (MCP).
+For example, run this command in the directory that contains <code>schema.graphql</code>
+to register MockQL with <a href="https://developers.openai.com/codex/mcp/">Codex</a>.</p>
+<pre><code class="language-bash">codex mcp add mockql -- mockql codemode --schema "$PWD/schema.graphql"
+</code></pre>
+<p>To try the example above, download the GitHub benchmark schema and use
+<code>github.graphql</code> in place of <code>schema.graphql</code>.</p>
+<pre><code class="language-bash">curl -fsSL -o github.graphql \
+  https://raw.githubusercontent.com/graphql/ai-wg/552a5d7bccf6c866a5c08e23b95a5c7ab259f388/benchmark/evaluation/src/schemas/github/schema.graphql
+</code></pre>
+<div id="use-your-own-schema"></div>
+
+<p>If your client uses an <code>mcpServers</code> configuration, add the following entry.
+Replace <code>/data/github.graphql</code> with the absolute path to your file.</p>
 <pre><code class="language-json">{
-	"mcpServers": {
-		"mockql": {
-			"command": "mockql",
-			"args": [
-				"codemode",
-				"--graphql-url",
-				"https://swapi-graphql.netlify.app/graphql"
-			]
-		}
-	}
+  "mcpServers": {
+    "github-codemode": {
+      "command": "mockql",
+      "args": ["codemode", "--schema", "/data/github.graphql"]
+    }
+  }
 }
 </code></pre>
-<h2 id="from-a-question-to-a-validated-query"><a class="header" href="#from-a-question-to-a-validated-query">From a question to a validated query</a></h2>
-<p>Start with one MCP <code>search</code> call. You can use short keywords such as <code>{"query":"film characters homeworld"}</code>, split separate topics into <code>{"query":["film characters","person homeworld"]}</code> or send the whole question.</p>
-<pre><code class="language-json">{
-	"query": "Which characters appear in the film A New Hope, and what are their homeworlds?"
-}
-</code></pre>
-<p>The <a href="../codemode-reference.html#schema-slices">schema slice</a> shows fields and their return types. Use <code>film</code> for a single film. The film lists planets and characters separately. To pair each character with their homeworld, select <code>homeworld</code> on the character.</p>
-<pre><code class="language-text">film(filmID: "1")
-├── planetConnection → planets       Planets in the film
-└── characterConnection → characters
-    ├── name                         Character's name
-    └── homeworld → name             Character's homeworld
-</code></pre>
-<h3 id="check-missing-details"><a class="header" href="#check-missing-details">Check missing details</a></h3>
-<p>If the slice leaves out a field or type, check several exact names at once. Call <code>execute</code> with this <a href="https://rhai.rs/book/">Rhai</a> script.</p>
-<pre><code class="language-json">{
-	"code": "inspect_schema([\"Root.film\", \"Film.characterConnection\", \"FilmCharactersConnection.characters\", \"Person.homeworld\"])"
-}
-</code></pre>
-<p>The <a href="../codemode-reference.html#batch-lookups">result map</a> pairs each coordinate with its field signature. <code>characters</code> returns a list of <code>Person</code> objects. Each <code>Person</code> has a <code>homeworld</code> field of type <code>Planet</code>. If you don’t know the exact names, use <a href="../codemode-reference.html#schema-search">ranked search</a> to get the best matches and their signatures.</p>
-<pre><code class="language-rhai">search_schema("person homeworld", #{kinds: ["field"], limit: 5})
-  .map(|hit| [hit.coordinate, hit.signature])
-</code></pre>
-<h3 id="find-the-path-to-each-character"><a class="header" href="#find-the-path-to-each-character">Find the path to each character</a></h3>
-<p>Pass each script below as <code>code</code> to a separate <code>execute</code> call. SWAPI calls its query root <code>Root</code>. Get the <code>film</code> field definition and find the shortest path from its return type to <code>Person</code>. A path to <code>Planet</code> would go through <code>planetConnection</code> and skip the characters.</p>
-<pre><code class="language-rhai">let film = get_field("Root", "film");
-shortest_path(film.type.named_type, "Person")
-</code></pre>
-<p>The result lists the fields to select under <code>film</code>, in order:</p>
+<p>MockQL loads the schema on the first tool call and keeps it until restart.
+The <a href="../codemode-reference.html#mcp-tools">Code Mode reference</a> describes all
+three MCP tools. If you’re upgrading from v0.10.0, replace <code>search({})</code> with
+<code>reference({})</code> to get the Rhai API. <code>search</code> now requires a <code>query</code>.</p>
+<div id="build-and-validate-the-query"></div>
+
+<div id="validate-the-request-offline"></div>
+
+<div id="before-you-run-a-live-query"></div>
+
+<h3 id="schema-access-and-live-data"><a class="header" href="#schema-access-and-live-data">Schema access and live data</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Server option</th><th>What the agent can do</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--schema</code></td><td>Inspect a local schema and <a href="../codemode-reference.html#operation-validation">validate requests offline</a>.</td></tr>
+<tr><td><code>--graphql-url</code></td><td>Inspect the schema through introspection and <a href="../codemode-reference.html#live-operations">run validated queries</a> with your credentials.</td></tr>
+</tbody>
+</table>
+</div>
+<p>For live GitHub access, replace the server’s <code>args</code> with the following
+array. Use a token scoped to the repositories you need and keep it out
+of shared configuration.</p>
 <pre><code class="language-json">[
-	"characterConnection",
-	"characters"
+  "codemode",
+  "--graphql-url", "https://api.github.com/graphql",
+  "--header", "Authorization: Bearer YOUR_TOKEN"
 ]
 </code></pre>
-<h3 id="build-and-validate-the-query"><a class="header" href="#build-and-validate-the-query">Build and validate the query</a></h3>
-<p>If you know the fields, <a href="../codemode-reference.html#query-drafts"><code>draft_query</code></a> adds typed variables for any missing required field arguments. Keep optional arguments such as <code>filmID</code> in the query to specify which record you want.</p>
-<pre><code class="language-rhai">draft_query(`{ film(filmID: "1") { characterConnection { characters { name homeworld { name } } } } }`)
-</code></pre>
-<p>Start with <code>name</code> and <code>homeworld { name }</code>. Wrap that selection in <code>characters</code>, then in <code>characterConnection</code>. The script reads both names from the path. It supplies <code>filmID: "1"</code> because <code>shortest_path</code> omits arguments.</p>
-<pre><code class="language-rhai">let film = get_field("Root", "film");
-let path = shortest_path(film.type.named_type, "Person");
-let selection = "name homeworld { name }";
-path.reverse();
-for step in path {
-	selection = `${step} { ${selection} }`;
-}
-let source = `query CharacterHomeworlds {
-	${film.name}(filmID: "1") { title ${selection} }
-}`;
-print_ast(parse(source))
-</code></pre>
-<p><code>parse</code> checks the query against the schema. <code>print_ast</code> returns the query below. Neither function sends the query to SWAPI.</p>
-<pre><code class="language-graphql">query CharacterHomeworlds {
-	film(filmID: "1") {
-		title
-		characterConnection {
-			characters {
-				name
-				homeworld {
-					name
-				}
-			}
-		}
-	}
-}
-</code></pre>
+<p>MockQL sends the header with introspection and each live request.
+Mutations require <code>--allow-mutations</code>.</p>
 
                     </main>
 
@@ -316,6 +595,7 @@ print_ast(parse(source))
 
         <!-- Custom JS scripts -->
         <script src="../languages-3386441c.js"></script>
+        <script src="../codemode-85b2945d.js"></script>
 
 
 

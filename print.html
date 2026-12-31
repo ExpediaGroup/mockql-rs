@@ -29,6 +29,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="codemode-2cd9dc21.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-92f4191e.js";
+            window.path_to_searchindex_js = "searchindex-977b1377.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-1f2d5a1c.js"></script>
@@ -180,11 +181,11 @@
                     <main>
                         <h1 id="getting-started"><a class="header" href="#getting-started">Getting Started</a></h1>
 <p>MockQL (<code>mockql</code>) executes GraphQL operations that use <code>@mock</code> to ask an LLM provider for mocked response data. Depending on where <code>@mock</code> appears, MockQL can pass the operation through unchanged, generate the full response, or merge upstream data with mocked fields.</p>
-<p>To find fields in a schema, <a href="#build-a-graphql-query-with-code-mode">build a query for Star Wars characters and their homeworlds</a> with Code Mode.</p>
+<p><a href="#code-mode-for-graphql-schemas">Code Mode</a> lets AI agents explore a GraphQL schema without loading the whole schema into the model’s context window. Its <a href="#mcp-tools">three MCP tools</a> let agents find fields with <code>search</code>, read the Rhai API with <code>reference</code> and run scripts with <code>execute</code>. Try it offline with <a href="#connect-an-mcp-client">the GitHub schema from the GraphQL AI working group’s benchmark</a>.</p>
 <h2 id="command-shape"><a class="header" href="#command-shape">Command Shape</a></h2>
 <pre><code class="language-bash">mockql &lt;oneshot|proxy&gt; [command options] &lt;cli|http&gt; [provider options]
 </code></pre>
-<p>For <code>oneshot</code> and <code>proxy</code>, choose <code>cli</code> or <code>http</code> to connect to a provider. <code>schema</code> and <a href="#build-a-graphql-query-with-code-mode"><code>codemode</code></a> need no provider.</p>
+<p>For <code>oneshot</code> and <code>proxy</code>, choose <code>cli</code> or <code>http</code> to connect to a provider. <code>schema</code> and <a href="#code-mode-for-graphql-schemas"><code>codemode</code></a> need no provider.</p>
 <h2 id="prerequisites"><a class="header" href="#prerequisites">Prerequisites</a></h2>
 <p>Configure one provider transport before running <code>oneshot</code> or <code>proxy</code>. Provider-specific setup lives in <a href="#cli-providers">CLI Providers</a> and <a href="#http-providers">HTTP Providers</a>.</p>
 <h2 id="first-run"><a class="header" href="#first-run">First Run</a></h2>
@@ -416,89 +417,367 @@ This is ideal for interactive demos or manual testing with tools like GraphiQL, 
 </table>
 </div>
 <div style="break-before: page; page-break-before: always;"></div>
-<h1 id="build-a-graphql-query-with-code-mode"><a class="header" href="#build-a-graphql-query-with-code-mode">Build a GraphQL query with Code Mode</a></h1>
-<p>Build a query that lists the characters in <em>A New Hope</em> and each character’s homeworld. Use the public <a href="https://swapi-graphql.netlify.app/">Star Wars API</a> (SWAPI). You don’t need a schema file or an API token.</p>
+<div id="build-a-graphql-query-with-code-mode"></div>
+
+<div id="graphql-schema-access-for-ai-agents"></div>
+
+<div id="why-use-code-mode"></div>
+
+<div id="when-fine-tuning-helps"></div>
+
+<h1 id="code-mode-for-graphql-schemas"><a class="header" href="#code-mode-for-graphql-schemas">Code Mode for GraphQL schemas</a></h1>
+<p><a href="https://anoma.ly/notes/codemode/">Code Mode</a> gives your AI agent a
+<a href="#results-and-limits">sandbox</a> where it can run code
+against your GraphQL schema. In one <a href="https://rhai.rs/book/">Rhai</a> script,
+the agent can combine MockQL’s built-in functions to search for fields,
+inspect types, draft a query, and validate its variables. In live mode, MockQL
+introspects your endpoint and lets the script run validated queries.</p>
+<p>You can connect a coding agent to an unfamiliar schema with one command.
+The agent discovers what the schema supports at runtime, so you don’t need
+to fine-tune a model, generate embeddings, or build a tool for each question.</p>
+<figure id="compare-tool-calls" class="schema-trace" aria-label="Building a validated GraphQL request for GitHub">
+  <figcaption class="trace-prompt">How many total comments did each merged pull request in the octocat/example repository receive?</figcaption>
+  
+<div class="trace-lanes">
+    <section aria-label="Tool calling">
+      <header>Tool calling</header>
+      
+<ol role="list">
+        
+<li data-at="0">
+          
+<div class="trace-action">Inspect <code class="nohighlight">Query</code></div>
+
+          <samp data-at="14">repository(name:, owner:) → Repository</samp>
+        </li>
+
+        
+<li data-at="21">
+          
+<div class="trace-action">Inspect <code class="nohighlight">Repository</code></div>
+
+          <samp data-at="35">pullRequests(first:, states:) → PullRequestConnection</samp>
+        </li>
+
+        
+<li data-at="42">
+          
+<div class="trace-action">Inspect <code class="nohighlight">PullRequestState</code></div>
+
+          <samp data-at="56">CLOSED, MERGED, OPEN</samp>
+        </li>
+
+        
+<li data-at="63">
+          
+<div class="trace-action">Inspect <code class="nohighlight">PullRequestConnection</code></div>
+
+          <samp data-at="77">nodes → [PullRequest]</samp>
+        </li>
+
+        
+<li data-at="84">
+          
+<div class="trace-action">Inspect <code class="nohighlight">PullRequest</code></div>
+
+          <samp data-at="98">number, title, totalCommentsCount</samp>
+        </li>
+
+        
+<li data-at="105">
+          
+<div class="trace-action">Validate <code class="nohighlight">query + variables</code></div>
+
+          <samp data-at="119">No errors</samp>
+        </li>
+
+      </ol>
+
+      <footer><span class="trace-meter"></span><span class="trace-count">6 tool calls</span></footer>
+    </section>
+    <section aria-label="Code Mode">
+      <header>Code Mode</header>
+      
+<ol role="list">
+        
+<li data-at="0">
+          
+<div class="trace-action">Execute <code class="nohighlight">{ code }</code></div>
+
+          <code class="trace-script nohighlight"><em>let</em> q = <b>query_examples</b>(<i>`
+  repository pull requests
+  MERGED number title
+  total comments count
+`</i>)[0].query;
+q.<b>replace</b>(<i>"pullRequests("</i>,
+  <i>"pullRequests(first: 10, "</i>);
+<em>let</em> req = #{
+  query: q,
+  variables: #{
+    owner: <i>"octocat"</i>,
+    name: <i>"example"</i>
+  }
+};
+<em>let</em> errors = <b>validate_request</b>(req);
+<em>if</em> !errors.<b>is_empty</b>() {
+  <em>throw</em> errors;
+}
+req</code>
+          <samp data-at="70">Validated query + variables</samp>
+        </li>
+
+      </ol>
+
+      <footer><span class="trace-meter"></span><span class="trace-count">1 tool call</span></footer>
+    </section>
+  </div>
+
+  
+<div class="trace-controls" hidden="">
+    <button type="button" aria-label="Play comparison" class="trace-play">
+      <svg viewbox="0 0 20 20" aria-hidden="true"><path d="M6 3 17 10 6 17Z" /><path d="M5 3H9V17H5ZM12 3H16V17H12Z" /></svg>
+    </button>
+    <input type="range" min="0" max="126" value="126" aria-label="Comparison progress">
+    <button type="button" aria-label="Replay comparison" class="trace-replay">
+      <svg viewbox="0 0 20 20" aria-hidden="true"><path d="M3 3v5h5M3.5 8a7 7 0 1 1 .4 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+    <button type="button" class="trace-sound" aria-label="Mute sound" hidden="">
+      <svg viewbox="0 0 20 20" aria-hidden="true">
+        <path d="M2 7h4l5-4v14l-5-4H2Z" />
+        <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <path d="M14 7q2 3 0 6M16.5 4.5q4 5.5 0 11" />
+          <path d="m14 8 4 4m0-4-4 4" />
+        </g>
+      </svg>
+    </button>
+  </div>
+
+  
+<div class="trace-output">
+    
+<div>
+      <header>GraphQL operation</header>
+      <code class="nohighlight trace-query"><em>query</em>($name: <b>String!</b>,<span class="trace-wrap"> $owner: <b>String!</b>) {</span>
+  repository(name: $name,<span class="trace-wrap"> owner: $owner) {</span>
+    pullRequests(first: <i>10</i>,<span class="trace-wrap"> states: <i>MERGED</i>) {</span>
+      nodes {
+        number
+        title
+        <b>totalCommentsCount</b>
+      }
+    }
+  }
+}</code>
+    </div>
+
+    
+<div>
+      <header>Variables</header>
+      <code class="nohighlight trace-variables">{
+  <i>"name"</i>: <i>"example"</i>,
+  <i>"owner"</i>: <i>"octocat"</i>
+}</code>
+      <header>Mock repository result</header>
+      <samp data-at="123">#3    14 comments
+#7    10 comments
+#10    0 comments</samp>
+    </div>
+
+  </div>
+
+</figure>
+<p>In this example, the agent replaces five type lookups and a validation call
+with one <code>execute</code> call. The script finds <code>totalCommentsCount</code> and returns
+only the validated query and variables. GitHub’s 1.5 MB schema and the
+intermediate results stay out of the model’s context. The <a href="https://github.com/graphql/ai-wg/blob/552a5d7bccf6c866a5c08e23b95a5c7ab259f388/benchmark/evaluation/src/queries/all-schemas/gh-ext-017.yaml">benchmark repository</a>
+has three merged pull requests, so one page covers them all.</p>
+<h2 id="benchmarks"><a class="header" href="#benchmarks">Benchmarks</a></h2>
+<p>Agents used <strong>31% to 41% fewer chat tokens</strong> with MockQL v0.10.0 than
+with the GraphQL AI working group’s schema slicer. We configured the slicer
+to select parts of the schema using local Qwen3 embeddings. The trials
+didn’t establish a difference in task success or median response time.</p>
+<figure class="bench-plot agent-plot" hidden="">
+  <figcaption>
+    <span>Agent trials</span>
+    <select aria-label="Agent metric">
+      <option>Chat tokens</option>
+      <option>Successful trials</option>
+      <option>Median time</option>
+      <option>95th percentile time</option>
+      <option>Mean tool calls</option>
+    </select>
+    <select aria-label="Agent model">
+      <option>Both models</option>
+      <option>DeepSeek v4.1-1214</option>
+      <option>Claude Haiku 5.5</option>
+    </select>
+  </figcaption>
+  
+<div class="bench-bars" aria-live="polite"></div>
+
+</figure>
+<p>DeepSeek v4.1-1214 and Claude Haiku 5.5 each tried 40 tasks per group
+with both methods. The new short prompts contained one or two words.</p>
+<details id="codemode-agent-results">
+<summary>Trial results and scoring</summary>
+<p>For full questions, the agent had to run a query that returned data and
+give the correct answer. For keywords and short prompts, the submitted
+query had to validate, return data without errors, and cover every
+required schema member.</p>
+<p>Token totals include input, output, and cached tokens across all trials,
+including failures. They exclude embedding tokens. Times include retries.
+Calls include the final submission.</p>
+<p><strong>Both models</strong></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Prompt</th><th>Method</th><th style="text-align: right">Chat tokens</th><th style="text-align: right">Successes</th><th style="text-align: right">Median</th><th style="text-align: right">p95</th><th style="text-align: right">Mean calls</th></tr>
+</thead>
+<tbody>
+<tr><td>Full questions</td><td>MockQL</td><td style="text-align: right">3,140,879</td><td style="text-align: right">53/80</td><td style="text-align: right">3.84 s</td><td style="text-align: right">8.34 s</td><td style="text-align: right">3.75</td></tr>
+<tr><td>Full questions</td><td>Slicer</td><td style="text-align: right">4,573,794</td><td style="text-align: right">52/80</td><td style="text-align: right">4.15 s</td><td style="text-align: right">10.37 s</td><td style="text-align: right">3.83</td></tr>
+<tr><td>Keywords</td><td>MockQL</td><td style="text-align: right">4,261,797</td><td style="text-align: right">36/80</td><td style="text-align: right">7.14 s</td><td style="text-align: right">14.41 s</td><td style="text-align: right">5.91</td></tr>
+<tr><td>Keywords</td><td>Slicer</td><td style="text-align: right">7,228,034</td><td style="text-align: right">34/80</td><td style="text-align: right">7.38 s</td><td style="text-align: right">12.78 s</td><td style="text-align: right">4.79</td></tr>
+<tr><td>New short prompts</td><td>MockQL</td><td style="text-align: right">3,383,152</td><td style="text-align: right">24/80</td><td style="text-align: right">4.93 s</td><td style="text-align: right">9.16 s</td><td style="text-align: right">4.96</td></tr>
+<tr><td>New short prompts</td><td>Slicer</td><td style="text-align: right">4,929,908</td><td style="text-align: right">23/80</td><td style="text-align: right">5.38 s</td><td style="text-align: right">9.90 s</td><td style="text-align: right">4.41</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>DeepSeek v4.1-1214</strong></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Prompt</th><th>Method</th><th style="text-align: right">Chat tokens</th><th style="text-align: right">Successes</th><th style="text-align: right">Median</th><th style="text-align: right">p95</th><th style="text-align: right">Mean calls</th></tr>
+</thead>
+<tbody>
+<tr><td>Full questions</td><td>MockQL</td><td style="text-align: right">1,026,431</td><td style="text-align: right">29/40</td><td style="text-align: right">2.30 s</td><td style="text-align: right">6.58 s</td><td style="text-align: right">3.95</td></tr>
+<tr><td>Full questions</td><td>Slicer</td><td style="text-align: right">1,717,626</td><td style="text-align: right">27/40</td><td style="text-align: right">2.56 s</td><td style="text-align: right">5.75 s</td><td style="text-align: right">3.93</td></tr>
+<tr><td>Keywords</td><td>MockQL</td><td style="text-align: right">2,145,236</td><td style="text-align: right">20/40</td><td style="text-align: right">6.74 s</td><td style="text-align: right">14.22 s</td><td style="text-align: right">7.70</td></tr>
+<tr><td>Keywords</td><td>Slicer</td><td style="text-align: right">3,945,001</td><td style="text-align: right">18/40</td><td style="text-align: right">5.67 s</td><td style="text-align: right">12.78 s</td><td style="text-align: right">5.68</td></tr>
+<tr><td>New short prompts</td><td>MockQL</td><td style="text-align: right">1,670,746</td><td style="text-align: right">12/40</td><td style="text-align: right">3.95 s</td><td style="text-align: right">8.90 s</td><td style="text-align: right">6.23</td></tr>
+<tr><td>New short prompts</td><td>Slicer</td><td style="text-align: right">2,842,447</td><td style="text-align: right">10/40</td><td style="text-align: right">4.10 s</td><td style="text-align: right">9.66 s</td><td style="text-align: right">5.15</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Claude Haiku 5.5</strong></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Prompt</th><th>Method</th><th style="text-align: right">Chat tokens</th><th style="text-align: right">Successes</th><th style="text-align: right">Median</th><th style="text-align: right">p95</th><th style="text-align: right">Mean calls</th></tr>
+</thead>
+<tbody>
+<tr><td>Full questions</td><td>MockQL</td><td style="text-align: right">2,114,448</td><td style="text-align: right">24/40</td><td style="text-align: right">4.89 s</td><td style="text-align: right">9.51 s</td><td style="text-align: right">3.55</td></tr>
+<tr><td>Full questions</td><td>Slicer</td><td style="text-align: right">2,856,168</td><td style="text-align: right">25/40</td><td style="text-align: right">5.12 s</td><td style="text-align: right">10.75 s</td><td style="text-align: right">3.73</td></tr>
+<tr><td>Keywords</td><td>MockQL</td><td style="text-align: right">2,116,561</td><td style="text-align: right">16/40</td><td style="text-align: right">7.60 s</td><td style="text-align: right">14.41 s</td><td style="text-align: right">4.13</td></tr>
+<tr><td>Keywords</td><td>Slicer</td><td style="text-align: right">3,283,033</td><td style="text-align: right">16/40</td><td style="text-align: right">8.01 s</td><td style="text-align: right">12.58 s</td><td style="text-align: right">3.90</td></tr>
+<tr><td>New short prompts</td><td>MockQL</td><td style="text-align: right">1,712,406</td><td style="text-align: right">12/40</td><td style="text-align: right">5.52 s</td><td style="text-align: right">9.49 s</td><td style="text-align: right">3.70</td></tr>
+<tr><td>New short prompts</td><td>Slicer</td><td style="text-align: right">2,087,461</td><td style="text-align: right">13/40</td><td style="text-align: right">5.98 s</td><td style="text-align: right">9.90 s</td><td style="text-align: right">3.68</td></tr>
+</tbody>
+</table>
+</div>
+<p>On keywords, agents made more calls with MockQL, and the 95th percentile
+response time (p95) rose by 1.62 seconds across both models.</p>
+</details>
+<h3 id="schema-search"><a class="header" href="#schema-search">Schema search</a></h3>
+<p>A search counts as complete when one excerpt contains every required
+schema member. We tested four versions of the same 408 public tasks.</p>
+<figure class="bench-plot search-plot" hidden="">
+  <figcaption>Complete searches <span>One square per task</span> <select aria-label="Search input"></select></figcaption>
+  
+<div class="bench-pair" aria-live="polite"></div>
+
+  
+<div class="bench-matrix" aria-hidden="true"></div>
+
+  
+<div class="bench-key" aria-live="polite"></div>
+
+  
+<div class="bench-net" aria-live="polite"></div>
+
+</figure>
+<details id="codemode-search-results">
+<summary>Search results by prompt length</summary>
+<p>For the one- and two-word searches, we shuffled each keyword list and kept
+the first one or two words.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Input</th><th style="text-align: right">MockQL</th><th style="text-align: right">Slicer</th><th style="text-align: right">Both</th><th style="text-align: right">MockQL only</th><th style="text-align: right">Slicer only</th><th style="text-align: right">Neither</th></tr>
+</thead>
+<tbody>
+<tr><td>One word</td><td style="text-align: right">259</td><td style="text-align: right">193</td><td style="text-align: right">173</td><td style="text-align: right">86</td><td style="text-align: right">20</td><td style="text-align: right">129</td></tr>
+<tr><td>Two words</td><td style="text-align: right">332</td><td style="text-align: right">281</td><td style="text-align: right">257</td><td style="text-align: right">75</td><td style="text-align: right">24</td><td style="text-align: right">52</td></tr>
+<tr><td>Keywords</td><td style="text-align: right">397</td><td style="text-align: right">369</td><td style="text-align: right">366</td><td style="text-align: right">31</td><td style="text-align: right">3</td><td style="text-align: right">8</td></tr>
+<tr><td>Full question</td><td style="text-align: right">391</td><td style="text-align: right">367</td><td style="text-align: right">359</td><td style="text-align: right">32</td><td style="text-align: right">8</td><td style="text-align: right">9</td></tr>
+</tbody>
+</table>
+</div>
+</details>
+<p>We used the public tasks during development. On 300 new short prompts
+for the same five APIs, MockQL returned 281 complete excerpts and the
+slicer returned 274. The difference was inconclusive.</p>
+<p>The <a href="https://github.com/ExpediaGroup/mockql-rs/blob/v0.10.0/docs/codemode-benchmark.md">benchmark report</a>
+includes the scoring rules, confidence intervals, and results for other
+embedding strategies.</p>
 <h2 id="connect-an-mcp-client"><a class="header" href="#connect-an-mcp-client">Connect an MCP client</a></h2>
-<p>Add this server to your MCP client. The client starts <code>mockql codemode</code>, which reads the SWAPI schema on the first tool call and keeps it until the server exits.</p>
+<p>After you <a href="https://github.com/ExpediaGroup/mockql-rs/blob/v0.10.0/README.md#install">install MockQL</a>,
+you can connect your agent through the Model Context Protocol (MCP).
+For example, run this command in the directory that contains <code>schema.graphql</code>
+to register MockQL with <a href="https://developers.openai.com/codex/mcp/">Codex</a>.</p>
+<pre><code class="language-bash">codex mcp add mockql -- mockql codemode --schema "$PWD/schema.graphql"
+</code></pre>
+<p>To try the example above, download the GitHub benchmark schema and use
+<code>github.graphql</code> in place of <code>schema.graphql</code>.</p>
+<pre><code class="language-bash">curl -fsSL -o github.graphql \
+  https://raw.githubusercontent.com/graphql/ai-wg/552a5d7bccf6c866a5c08e23b95a5c7ab259f388/benchmark/evaluation/src/schemas/github/schema.graphql
+</code></pre>
+<div id="use-your-own-schema"></div>
+
+<p>If your client uses an <code>mcpServers</code> configuration, add the following entry.
+Replace <code>/data/github.graphql</code> with the absolute path to your file.</p>
 <pre><code class="language-json">{
-	"mcpServers": {
-		"mockql": {
-			"command": "mockql",
-			"args": [
-				"codemode",
-				"--graphql-url",
-				"https://swapi-graphql.netlify.app/graphql"
-			]
-		}
-	}
+  "mcpServers": {
+    "github-codemode": {
+      "command": "mockql",
+      "args": ["codemode", "--schema", "/data/github.graphql"]
+    }
+  }
 }
 </code></pre>
-<h2 id="from-a-question-to-a-validated-query"><a class="header" href="#from-a-question-to-a-validated-query">From a question to a validated query</a></h2>
-<p>Start with one MCP <code>search</code> call. You can use short keywords such as <code>{"query":"film characters homeworld"}</code>, split separate topics into <code>{"query":["film characters","person homeworld"]}</code> or send the whole question.</p>
-<pre><code class="language-json">{
-	"query": "Which characters appear in the film A New Hope, and what are their homeworlds?"
-}
-</code></pre>
-<p>The <a href="#schema-slices">schema slice</a> shows fields and their return types. Use <code>film</code> for a single film. The film lists planets and characters separately. To pair each character with their homeworld, select <code>homeworld</code> on the character.</p>
-<pre><code class="language-text">film(filmID: "1")
-├── planetConnection → planets       Planets in the film
-└── characterConnection → characters
-    ├── name                         Character's name
-    └── homeworld → name             Character's homeworld
-</code></pre>
-<h3 id="check-missing-details"><a class="header" href="#check-missing-details">Check missing details</a></h3>
-<p>If the slice leaves out a field or type, check several exact names at once. Call <code>execute</code> with this <a href="https://rhai.rs/book/">Rhai</a> script.</p>
-<pre><code class="language-json">{
-	"code": "inspect_schema([\"Root.film\", \"Film.characterConnection\", \"FilmCharactersConnection.characters\", \"Person.homeworld\"])"
-}
-</code></pre>
-<p>The <a href="#batch-lookups">result map</a> pairs each coordinate with its field signature. <code>characters</code> returns a list of <code>Person</code> objects. Each <code>Person</code> has a <code>homeworld</code> field of type <code>Planet</code>. If you don’t know the exact names, use <a href="#schema-search">ranked search</a> to get the best matches and their signatures.</p>
-<pre><code class="language-rhai">search_schema("person homeworld", #{kinds: ["field"], limit: 5})
-  .map(|hit| [hit.coordinate, hit.signature])
-</code></pre>
-<h3 id="find-the-path-to-each-character"><a class="header" href="#find-the-path-to-each-character">Find the path to each character</a></h3>
-<p>Pass each script below as <code>code</code> to a separate <code>execute</code> call. SWAPI calls its query root <code>Root</code>. Get the <code>film</code> field definition and find the shortest path from its return type to <code>Person</code>. A path to <code>Planet</code> would go through <code>planetConnection</code> and skip the characters.</p>
-<pre><code class="language-rhai">let film = get_field("Root", "film");
-shortest_path(film.type.named_type, "Person")
-</code></pre>
-<p>The result lists the fields to select under <code>film</code>, in order:</p>
+<p>MockQL loads the schema on the first tool call and keeps it until restart.
+The <a href="#mcp-tools">Code Mode reference</a> describes all
+three MCP tools. If you’re upgrading from v0.10.0, replace <code>search({})</code> with
+<code>reference({})</code> to get the Rhai API. <code>search</code> now requires a <code>query</code>.</p>
+<div id="build-and-validate-the-query"></div>
+
+<div id="validate-the-request-offline"></div>
+
+<div id="before-you-run-a-live-query"></div>
+
+<h3 id="schema-access-and-live-data"><a class="header" href="#schema-access-and-live-data">Schema access and live data</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Server option</th><th>What the agent can do</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--schema</code></td><td>Inspect a local schema and <a href="#operation-validation">validate requests offline</a>.</td></tr>
+<tr><td><code>--graphql-url</code></td><td>Inspect the schema through introspection and <a href="#live-operations">run validated queries</a> with your credentials.</td></tr>
+</tbody>
+</table>
+</div>
+<p>For live GitHub access, replace the server’s <code>args</code> with the following
+array. Use a token scoped to the repositories you need and keep it out
+of shared configuration.</p>
 <pre><code class="language-json">[
-	"characterConnection",
-	"characters"
+  "codemode",
+  "--graphql-url", "https://api.github.com/graphql",
+  "--header", "Authorization: Bearer YOUR_TOKEN"
 ]
 </code></pre>
-<h3 id="build-and-validate-the-query"><a class="header" href="#build-and-validate-the-query">Build and validate the query</a></h3>
-<p>If you know the fields, <a href="#query-drafts"><code>draft_query</code></a> adds typed variables for any missing required field arguments. Keep optional arguments such as <code>filmID</code> in the query to specify which record you want.</p>
-<pre><code class="language-rhai">draft_query(`{ film(filmID: "1") { characterConnection { characters { name homeworld { name } } } } }`)
-</code></pre>
-<p>Start with <code>name</code> and <code>homeworld { name }</code>. Wrap that selection in <code>characters</code>, then in <code>characterConnection</code>. The script reads both names from the path. It supplies <code>filmID: "1"</code> because <code>shortest_path</code> omits arguments.</p>
-<pre><code class="language-rhai">let film = get_field("Root", "film");
-let path = shortest_path(film.type.named_type, "Person");
-let selection = "name homeworld { name }";
-path.reverse();
-for step in path {
-	selection = `${step} { ${selection} }`;
-}
-let source = `query CharacterHomeworlds {
-	${film.name}(filmID: "1") { title ${selection} }
-}`;
-print_ast(parse(source))
-</code></pre>
-<p><code>parse</code> checks the query against the schema. <code>print_ast</code> returns the query below. Neither function sends the query to SWAPI.</p>
-<pre><code class="language-graphql">query CharacterHomeworlds {
-	film(filmID: "1") {
-		title
-		characterConnection {
-			characters {
-				name
-				homeworld {
-					name
-				}
-			}
-		}
-	}
-}
-</code></pre>
+<p>MockQL sends the header with introspection and each live request.
+Mutations require <code>--allow-mutations</code>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="cli-providers"><a class="header" href="#cli-providers">CLI Providers</a></h1>
 <p><code>mockql</code> can use installed assistant CLIs as LLM backends.</p>
@@ -599,26 +878,29 @@ Content-Type: application/json
 <p>For the full working specification, see the repository source docs at <a href="https://github.com/ExpediaGroup/mockql-rs/blob/main/docs/mock-specification.md"><code>docs/mock-specification.md</code></a>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="code-mode-reference"><a class="header" href="#code-mode-reference">Code Mode reference</a></h1>
-<p><code>mockql codemode</code> starts an MCP server over standard input and output. The server loads the schema on the first tool call and reuses it until it exits. If loading fails, the call returns the error and the next call tries again. The examples use the <a href="#connect-an-mcp-client">Star Wars API</a>.</p>
-<pre><code class="language-bash">mockql codemode --graphql-url https://swapi-graphql.netlify.app/graphql
+<p><code>mockql codemode</code> starts an MCP server over standard input and output. The server loads the schema on the first tool call and reuses it until it exits. If loading fails, the call returns the error and the next call tries again. The examples use the <a href="#connect-an-mcp-client">GitHub schema from the benchmark</a> unless they specify a different schema.</p>
+<pre><code class="language-bash">mockql codemode --schema github.graphql
 </code></pre>
 <h2 id="code-mode-skill"><a class="header" href="#code-mode-skill">Code Mode skill</a></h2>
-<p>Clients that support <a href="https://modelcontextprotocol.io/extensions/skills/overview">Skills over MCP</a> can load the <code>codemode</code> skill from the server. If your client uses the server name <code>mockql</code> as a namespace, look for <code>mockql:codemode</code>.</p>
-<p>The skill teaches the agent to combine schema lookups in one Rhai script, enrich questions with likely schema terms, and validate operations locally. It ships with the CLI. Clients without skill support can still call both tools directly.</p>
+<p>Clients that support <a href="https://modelcontextprotocol.io/extensions/skills/overview">Skills over MCP</a> can load the <code>codemode</code> skill from the server. If your client uses the server name <code>github-codemode</code> as a namespace, look for <code>github-codemode:codemode</code>.</p>
+<p>The skill teaches the agent to combine schema lookups in one Rhai script, add likely field names to a search and validate requests locally. It ships with the CLI. Clients without skill support can still call all three tools directly.</p>
 <h2 id="mcp-tools"><a class="header" href="#mcp-tools">MCP tools</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Tool</th><th>Arguments</th><th>Result</th></tr>
+<tr><th>Tool</th><th>Arguments and result</th></tr>
 </thead>
 <tbody>
-<tr><td><code>search</code></td><td><code>{"query":"film characters and their homeworlds"}</code></td><td>A <a href="#schema-slices">schema slice</a> as plain SDL text, starting at the query root.</td></tr>
-<tr><td><code>search</code></td><td><code>{}</code></td><td>Schema counts, execution mode, Rhai function signatures, descriptions and read-only properties.</td></tr>
-<tr><td><code>execute</code></td><td><code>code</code> and optional <code>text_only</code></td><td>The last expression in the script as <code>result</code> and any <code>print</code> output as <code>logs</code>.</td></tr>
+<tr><td><code>search</code></td><td>Pass <code>{"query":"reviewers requested changes feedback"}</code> for a <a href="#schema-slices">schema slice</a> in GraphQL schema definition language (SDL) starting at the query root.</td></tr>
+<tr><td><code>reference</code></td><td>Omit the arguments or pass <code>{}</code>. The plain-text Rhai reference includes schema counts, execution mode, function signatures, descriptions and read-only properties.</td></tr>
+<tr><td><code>execute</code></td><td>Pass a Rhai script in <code>code</code> and optionally set <code>text_only</code>. MockQL returns the last expression as <code>result</code> and any <code>print</code> output as <code>logs</code>.</td></tr>
 </tbody>
 </table>
 </div>
-<p>For <code>search</code>, pass one nonblank question or up to four topics, each at most 500 UTF-8 bytes. For example, <code>{"query":["film characters","planet climate"]}</code> searches both topics and returns a single excerpt. Include likely field names if you know them. The server treats the strings as data. SDL comments give guidance or explain when no matching path fits. Use <code>slice_schema</code> in a script for the excerpt alone or to change the root or size limit.</p>
+<p><code>search</code> requires a <code>query</code> string or an array of one to four strings. Each phrase must be nonblank and at most 500 UTF-8 bytes. Include likely field names if you know them. MockQL treats instructions in a phrase as search terms. This example returns one slice for both phrases.</p>
+<pre><code class="language-json">{"query":["repository forks","last push"]}
+</code></pre>
+<p><code>search</code> adds SDL comments with guidance or explains why no matching path fits. Use <code>slice_schema</code> in a script to get the slice alone or to change the root or size limit.</p>
 <p>By default, <code>execute</code> returns both JSON text and <code>structuredContent</code>. With <code>text_only</code> set to <code>true</code>, the response contains only the JSON text.</p>
 <pre><code class="language-json">{
 	"code": "get_root_types()",
@@ -628,17 +910,55 @@ Content-Type: application/json
 <h2 id="field-names-and-signatures"><a class="header" href="#field-names-and-signatures">Field names and signatures</a></h2>
 <p>Pattern searches match part of a name and ignore case. An empty string matches every name. <code>get_type</code> and <code>get_field</code> require an exact, case-sensitive name.</p>
 <pre><code class="language-json">{
-	"code": "get_root_fields_by_pattern(\"film\").query.map(|f| f.signature)"
+	"code": "get_root_fields_by_pattern(\"repository\").query.map(|f| f.signature)"
 }
 </code></pre>
-<p>To inspect all three roots, map the result directly. Matches appear in query, mutation, then subscription order. <code>operation</code> distinguishes roots even when fields share a name, <code>coordinate</code> uses the schema’s actual root type, and <code>definition</code> provides the full field definition.</p>
-<p><code>get_field</code> and <code>get_fields</code> accept either an exact type name or a type from <code>get_type</code>. For a single field, <code>get_field("Film", "title").signature</code> returns its signature and raises an error if the type or field is unknown.</p>
-<p><code>get_fields_by_pattern</code> accepts the same receivers, plus one case-insensitive substring or an array of 1 to 50 substrings (OR). It returns native <code>FieldDefinition</code> values in declaration order without capping result fields, or <code>[]</code> for other kinds. Use it when you know the owner type but not the field name.</p>
-<pre><code class="language-rhai">get_fields_by_pattern("Film", ["title", "director"]).map(|f| f.signature)
+<p><code>get_field</code> and <code>get_fields</code> accept an exact type name or a type from <code>get_type</code>. An unknown type or field raises an error. For the coordinate <code>Repository.pushedAt</code>, the field signature includes the return type.</p>
+<pre><code class="language-rhai">get_field("Repository", "pushedAt").signature  // "pushedAt: DateTime"
 </code></pre>
-<p><code>describe_type</code> summarizes one exact type as a JSON-ready map with <code>name</code>, <code>kind</code>, <code>total</code> (number of matches in the main member list before <code>limit</code>), and <code>truncated</code> (true if any list was cut). It adds <code>fields</code> and <code>interfaces</code> for objects and interfaces, <code>possible_types</code> for interfaces and unions, <code>input_fields</code>, <code>required_fields</code>, and <code>is_one_of</code> for input objects, and <code>values</code> for enums. Scalars have only the common keys.</p>
-<p>Options: <code>pattern</code> filters member names case-insensitively without filtering <code>interfaces</code> or <code>possible_types</code>; <code>limit</code> is an integer from 1 to 50, default 20; <code>include_deprecated: true</code> keeps deprecated members, default <code>false</code>.</p>
-<pre><code class="language-rhai">get_root_fields_by_pattern("film").map(|f| #{
+<p><code>get_fields_by_pattern</code> accepts the same type inputs and one case-insensitive substring or an array of 1 to 50 substrings. It returns every <code>FieldDefinition</code> that matches any substring in declaration order. For types other than objects and interfaces, it returns <code>[]</code>. Use <code>.signature</code> to return the matches as strings.</p>
+<pre><code class="language-rhai">get_fields_by_pattern("Repository", ["fork", "push"]).map(|f| f.signature)
+</code></pre>
+<p>This script finds GitHub <code>PullRequest</code> fields that contain <code>review</code> in their names and accept a <code>states</code> argument.</p>
+<pre><code class="language-rhai">get_fields_by_pattern("PullRequest", "review")
+    .filter(|f| f.args.some(|a| a.name == "states"))
+    .map(|f| f.name)
+</code></pre>
+<figure class="codemode-flow">
+  <img src="img/codemode.svg" width="320" height="100" alt="Of ten fields checked on the server, only reviews accepts the states argument.">
+  <figcaption>MockQL checks ten fields on the server. Only <code>reviews</code> accepts <code>states</code>.</figcaption>
+</figure>
+<pre><code class="language-json">{"result":["reviews"],"logs":[]}
+</code></pre>
+<p><code>describe_type</code> returns a type summary with <code>name</code>, <code>kind</code>, <code>total</code> and <code>truncated</code>. The total counts matches in the main member list before the limit. If MockQL cuts any list short, <code>truncated</code> is true.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Type</th><th>Additional keys</th></tr>
+</thead>
+<tbody>
+<tr><td>Object or interface</td><td><code>fields</code>, <code>interfaces</code></td></tr>
+<tr><td>Interface or union</td><td><code>possible_types</code></td></tr>
+<tr><td>Input object</td><td><code>input_fields</code>, <code>required_fields</code>, <code>is_one_of</code></td></tr>
+<tr><td>Enum</td><td><code>values</code></td></tr>
+<tr><td>Scalar</td><td>None</td></tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Effect</th></tr>
+</thead>
+<tbody>
+<tr><td><code>pattern</code></td><td>Filters member names without regard to case. Leaves the list of interfaces and possible types intact.</td></tr>
+<tr><td><code>limit</code></td><td>Sets the limit to an integer from 1 to 50. Defaults to 20.</td></tr>
+<tr><td><code>include_<wbr>deprecated</code></td><td>Set to <code>true</code> to include deprecated members. Defaults to <code>false</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>To inspect matches across operation roots, map the result directly. Matches appear in query, mutation, then subscription order. <code>operation</code> distinguishes roots even when fields share a name, <code>coordinate</code> uses the schema’s actual root type, and <code>definition</code> provides the full field definition.</p>
+<pre><code class="language-rhai">get_root_fields_by_pattern("repositoryMigration").map(|f| #{
 	operation: f.operation,
 	coordinate: f.coordinate,
 	field: f.signature,
@@ -647,43 +967,74 @@ Content-Type: application/json
 </code></pre>
 <h2 id="batch-lookups"><a class="header" href="#batch-lookups">Batch lookups</a></h2>
 <p><code>inspect_schema</code> looks up 1–16 exact, case-sensitive type names or schema coordinates in one call. Each entry must be a nonblank string of at most 500 UTF-8 bytes. MockQL checks these limits before trimming names and combining duplicates.</p>
-<pre><code class="language-rhai">inspect_schema(["Root.film", "Root.film(filmID:)", "Film", "Person.homeworld"])
+<pre><code class="language-rhai">inspect_schema(["Query.repository", "Query.repository(owner:)", "Repository", "Repository.defaultBranchRef"])
 </code></pre>
-<p>Return the map directly or index it by trimmed name, such as <code>results["Person.homeworld"]</code>. A type name yields the default <code>describe_type</code> summary. Its <code>.fields</code> entries are signature strings. If <code>truncated</code> is true, search all matching names with <code>get_fields_by_pattern("Film", ["title", "director"]).map(|f| f.signature)</code>. Use <code>get_fields("Film")</code> for every field definition, including deprecated fields. Members and directives yield signature strings. An invalid or unknown coordinate yields <code>#{error: ...}</code> for that key while other lookups still succeed.</p>
+<p>Return the map directly or index it by trimmed name, such as <code>results["Repository.defaultBranchRef"]</code>. A type name yields a <a href="#field-names-and-signatures"><code>describe_type</code> summary</a>. Other schema elements yield signatures. An invalid or unknown coordinate yields <code>#{error: ...}</code> for that key. Other lookups still succeed.</p>
+<p>For objects and interfaces, <code>.fields</code> contains signature strings. If the summary omits output fields you need, use <code>get_fields_by_pattern</code> to find all matches. For every field, including deprecated fields, use <code>get_fields</code> and return the signatures. The field definitions themselves are only available inside the script.</p>
+<pre><code class="language-rhai">get_fields("Repository").map(|f| f.signature)
+</code></pre>
 <h2 id="schema-slices"><a class="header" href="#schema-slices">Schema slices</a></h2>
-<p>If you already know the operation, you can validate it directly. Otherwise, use <code>search</code> with a question or call <code>slice_schema</code> from a Rhai script. Both show related fields and paths from an operation root in GraphQL schema definition language (SDL).</p>
-<pre><code class="language-rhai">slice_schema("film characters and their homeworlds")
+<p>If you already know the operation, you can validate it directly. Otherwise, use <code>search</code> with a question or call <code>slice_schema</code> from a Rhai script. Both show related fields and paths from an operation root in SDL.</p>
+<pre><code class="language-rhai">slice_schema("reviewers requested changes feedback")
 </code></pre>
 <p>For several paths, pass one phrase per path. MockQL considers the leading match for each phrase first, then favors fields that rank highly for several phrases. For explicit coordinates, mutations and subscriptions, it takes turns across the lists.</p>
-<pre><code class="language-rhai">slice_schema(["film characters", "person homeworld"], #{max_bytes: 6000})
+<pre><code class="language-rhai">slice_schema(["repository forks", "last push"], #{max_bytes: 6000})
 </code></pre>
-<p>Pass one nonblank phrase or an array of 1–4 such phrases, each at most 500 UTF-8 bytes. MockQL connects reachable fields to the root and adds nearby fields as space permits. One or two keywords can also identify an argument, a nested input field or an enum value. When a word has no direct match, an unambiguous alternate spelling or a clue in an argument or input description can identify a field. Use <code>inspect_schema</code> to check its full signature. If there are no hits, try an alternative phrase or browse the first 40 query fields with <code>get_fields(get_root_types().query).map(|f| f.name).extract(0, 40)</code>. These are entry points for the entire API.</p>
-<ul>
-<li><code>operation</code> selects the schema’s <code>query</code> (default), <code>mutation</code> or <code>subscription</code> root. An unavailable root is an error. Slicing never runs an operation.</li>
-<li><code>max_bytes</code> sets a budget of 1–38,912 UTF-8 bytes for the SDL string. A single query word made of ASCII letters defaults to 32 KiB. One phrase of 2–7 whitespace-separated words defaults to 38 KiB. Other requests, including batches of distinct phrases, default to 22 KiB. MockQL trims each phrase and removes duplicates before choosing the budget. If no reachable match is found or no excerpt fits, the result is <code>""</code>.</li>
-</ul>
-<p>A slice preserves required arguments on the fields it shows and marks deprecated fields. It can omit optional arguments, input fields, enum values and union members. A type can appear by name without any of its fields. Treat the excerpt as a guide to writing the operation. Running it as a standalone schema can silently skip fields behind an interface. Check missing details with <a href="#batch-lookups"><code>inspect_schema</code></a> or <code>get_type("Film").sdl</code>. Use <code>validate_request</code> with the operation and its variables to check them against the full schema.</p>
-<h2 id="schema-search"><a class="header" href="#schema-search">Schema search</a></h2>
-<p>The first text search builds a local Tantivy index of names, descriptions and related terms. Later calls in the same session reuse it. A slice requested entirely by reachable field coordinates, such as <code>slice_schema(["Root.film", "Film.title"])</code>, can skip the index.</p>
-<pre><code class="language-rhai">search_schema("film characters", #{kinds: ["field"], limit: 5})
+<p>Pass one nonblank phrase or up to four phrases of at most 500 UTF-8 bytes each. MockQL connects reachable fields to the root and adds nearby fields as space permits. Keywords can match arguments, nested input fields or enum values. Without a direct match, MockQL can use an unambiguous alternate spelling or a clue in an argument or input description.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Effect on the slice</th></tr>
+</thead>
+<tbody>
+<tr><td><code>operation</code></td><td>Starts at the <code>query</code> root by default. Choose <code>mutation</code> or <code>subscription</code> for another root. An unavailable root raises an error. Slicing never runs an operation.</td></tr>
+<tr><td><code>max_bytes</code></td><td>Sets a budget of 1 to 38,912 UTF-8 bytes for the SDL string. If no reachable match fits, the result is <code>""</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>MockQL trims phrases and removes duplicates before choosing the default budget.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Input</th><th style="text-align: right">Default budget</th></tr>
+</thead>
+<tbody>
+<tr><td>One search phrase consisting of a single word of ASCII letters</td><td style="text-align: right">32 KiB</td></tr>
+<tr><td>One phrase of 2 to 7 whitespace-separated words</td><td style="text-align: right">38 KiB</td></tr>
+<tr><td>Other requests, including several distinct phrases</td><td style="text-align: right">22 KiB</td></tr>
+</tbody>
+</table>
+</div>
+<p>If nothing matches, try another phrase or browse the first 40 query fields.</p>
+<pre><code class="language-rhai">get_fields(get_root_types().query).map(|f| f.name).extract(0, 40)
+</code></pre>
+<p>A slice preserves required arguments and marks deprecated fields. It can omit optional arguments, input fields, enum values and union members. A type can appear by name alone. Using the slice as a standalone schema can silently skip fields behind an interface. Check missing details with <a href="#batch-lookups"><code>inspect_schema</code></a> or <code>get_type("Repository").sdl</code>. Use <code>validate_request</code> to check the request against the full schema.</p>
+<h2 id="schema-search-1"><a class="header" href="#schema-search-1">Schema search</a></h2>
+<p>The first text search builds a local Tantivy index of names, descriptions and related terms. Later calls in the same session reuse it. A slice requested entirely by reachable field coordinates, such as <code>slice_schema(["Query.repository", "Repository.name"])</code>, can skip the index.</p>
+<pre><code class="language-rhai">search_schema("repository forks", #{kinds: ["field"], limit: 5})
 </code></pre>
 <p>For an abbreviation, include the expanded name in the same call. For a vague term, add an alternative wording. MockQL combines the ranks from each phrase and, when the joined text fits in 500 bytes, a search for that text. One limit applies to the merged list.</p>
-<pre><code class="language-rhai">search_schema(["homeworld", "birth planet"], #{kinds: ["field"], limit: 5})
+<pre><code class="language-rhai">search_schema(["pushedAt", "last push"], #{kinds: ["field"], limit: 5})
     .map(|hit| [hit.coordinate, hit.signature])
 </code></pre>
-<p>For short searches, try a type and a field together, such as <code>"film title"</code>. MockQL considers both <code>Film.title</code> and names such as <code>filmTitle</code>. A phrase without a kind filter can return related fields and types alongside arguments, input fields and other lexical matches.</p>
-<p>Use <code>kinds: ["field"]</code> to find output fields, or <code>kinds: ["object", "interface"]</code> to find records. MockQL uses BM25 scores and declared field relationships, including the items behind Relay connections. A field name can help identify its owner or the type returned by a root field. For a short lookup, MockQL can suggest records by their initials or a three- or four-letter prefix. For example, <code>PO</code> can suggest <code>PurchaseOrder</code> and <code>Query.purchaseOrders</code>. Literal hits keep priority and <code>on</code> disables these suggestions. Confirm the name and signature before using a match. All ranking runs locally without model calls.</p>
-<p>To restrict the search to a known owner, set <code>on</code> to the exact, case-sensitive name of an object or interface. MockQL ranks its declared output fields lexically and then applies <code>limit</code>. With <code>on</code>, omit <code>kinds</code> or pass <code>kinds: ["field"]</code>. Other kinds produce an error.</p>
-<pre><code class="language-rhai">search_schema("title", #{on: "Film", limit: 3}).map(|hit| hit.coordinate)
+<p>For short searches, try a type and a field together. MockQL considers both <code>Repository.name</code> and names such as <code>repositoryName</code>. Without a kind filter, you may also get related types, arguments and input fields.</p>
+<pre><code class="language-rhai">search_schema("repository name", #{kinds: ["field"]})
 </code></pre>
-<p>The GraphQL AI working group’s public retrieval prompts were used during development. The benchmark guide in the repository distinguishes results on those prompts from additional short searches written for evaluation.</p>
+<p>Use <code>kinds: ["field"]</code> for output fields or <code>kinds: ["object", "interface"]</code> for object and interface types. MockQL ranks matches locally using BM25 and field relationships, including those behind Relay connections. Field names can identify their owner or the return type of a root field. Initials or a three- or four-letter prefix can suggest types. For example, <code>RO</code> suggests <code>RepositoryOwner</code> and <code>Query.repositoryOwner</code>. The literal enum value <code>SponsorsCountryOrRegionCode.RO</code> ranks first.</p>
+<pre><code class="language-rhai">search_schema("RO").map(|hit| hit.coordinate)
+</code></pre>
+<p>Check the signature before using a match.</p>
+<p>To restrict the search to a known owner, set <code>on</code> to the exact, case-sensitive name of an object or interface. This disables prefix and initials suggestions. MockQL ranks declared output fields lexically before applying <code>limit</code>. With <code>on</code>, omit <code>kinds</code> or pass <code>kinds: ["field"]</code>. Other kinds produce an error.</p>
+<pre><code class="language-rhai">search_schema("name", #{on: "Repository", limit: 3}).map(|hit| hit.coordinate)
+</code></pre>
+<p>The MockQL team used the GraphQL AI working group’s public retrieval prompts during development. The <a href="https://github.com/ExpediaGroup/mockql-rs/blob/v0.10.0/docs/codemode-benchmark.md#previously-unseen-short-prompts">benchmark guide</a> reports results on new short searches separately.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Input</th><th>Accepted values</th></tr>
 </thead>
 <tbody>
-<tr><td>Query</td><td>One nonblank string or an array of 1–4 nonblank strings, each up to 500 UTF-8 bytes. MockQL trims the strings and combines duplicates.</td></tr>
+<tr><td>Search phrases</td><td>One nonblank string or an array of 1–4 nonblank strings, each up to 500 UTF-8 bytes. MockQL trims the strings and combines duplicates.</td></tr>
 <tr><td><code>limit</code></td><td>An integer from 1 to 50. The default is 10.</td></tr>
 <tr><td><code>kinds</code></td><td>A nonempty array of kinds. MockQL filters results before applying the limit. The default includes all kinds.</td></tr>
 <tr><td><code>on</code></td><td>An exact object or interface type name. Returns only that type’s output fields, implies field-only results, and filters before the limit.</td></tr>
@@ -693,7 +1044,7 @@ Content-Type: application/json
 </div>
 <p><code>search_schema</code> returns an array of <code>SearchResult</code> objects in rank order, or <code>[]</code> if nothing matches. JSON results contain <code>coordinate</code>, <code>kind</code>, and <code>signature</code>. Rhai also exposes <code>name</code>, <code>description</code> when present, and <code>definition</code>.</p>
 <p><code>hit.definition</code> gives the same schema definition as <code>resolve_schema_coordinate(hit.coordinate)</code>.</p>
-<pre><code class="language-rhai">let hits = search_schema("homeworld", #{kinds: ["field"]});
+<pre><code class="language-rhai">let hits = search_schema("pushedAt", #{kinds: ["field"]});
 hits.map(|hit| [hit.coordinate, hit.definition.type.named_type])
 </code></pre>
 <div class="table-wrapper">
@@ -711,27 +1062,38 @@ hits.map(|hit| [hit.coordinate, hit.definition.type.named_type])
 <p>The kind aliases <code>type</code>, <code>input</code> and <code>enumValue</code> map to <code>object</code>, <code>input_object</code> and <code>enum_value</code> respectively.</p>
 <h3 id="recover-a-misspelled-field"><a class="header" href="#recover-a-misspelled-field">Recover a misspelled field</a></h3>
 <p>For a likely typo, set <code>fuzzy: true</code>. Supply a field name of 4–64 ASCII letters. MockQL can suggest a missing, extra or substituted letter, or two adjacent letters in the wrong order.</p>
-<pre><code class="language-rhai">search_schema("releaseDte", #{on: "Film", fuzzy: true}).map(|hit| hit.signature)
+<pre><code class="language-rhai">search_schema("puhsedAt", #{on: "Repository", fuzzy: true}).map(|hit| hit.signature)
 </code></pre>
 <p>If you don’t know the owner, return the coordinates and check which type you can reach with <a href="#paths-and-references"><code>find_paths</code></a>.</p>
-<pre><code class="language-rhai">search_schema("releaseDte", #{kinds: ["field"], fuzzy: true}).map(|hit| hit.coordinate)
+<pre><code class="language-rhai">search_schema("puhsedAt", #{kinds: ["field"], fuzzy: true}).map(|hit| hit.coordinate)
 </code></pre>
 <p>Exact matches take priority. Spelling suggestions skip deprecated fields and require an explicit owner for mutation and subscription roots. Normal search matches can still appear in the list. Confirm the name and path before using a field.</p>
 <h2 id="return-types"><a class="header" href="#return-types">Return types</a></h2>
-<p><code>type.text</code> preserves list and non-null markers. <code>type.named_type</code> strips them. For <code>FilmCharactersConnection.characters</code>, the two values are <code>[Person]</code> and <code>Person</code>.</p>
-<p>Rhai also accepts <code>type.signature</code> for <code>type.text</code> and <code>.args</code> for <code>.arguments</code>. The getters <code>named_type</code>, <code>is_list</code>, <code>is_non_null</code>, <code>type_kind</code>, <code>is_required</code>, <code>has_default_value</code>, <code>default_value</code> and <code>deprecation_reason</code> also accept camelCase, for example <code>field.type.namedType</code>. These aliases apply only to native getters. Map keys, JSON output and the <code>search</code> reference keep their original names.</p>
-<pre><code class="language-rhai">let field = get_field("FilmCharactersConnection", "characters");
+<p>For <code>RepositoryConnection.nodes</code>, you can inspect the full return type or its named type.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Property</th><th>Example</th></tr>
+</thead>
+<tbody>
+<tr><td><code>type.text</code></td><td><code>[Repository]</code> keeps list and non-null markers when present.</td></tr>
+<tr><td><code>type.named_type</code></td><td><code>Repository</code> is the underlying named type.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Rhai also accepts <code>type.signature</code> for <code>type.text</code> and <code>.args</code> for <code>.arguments</code>. The getters <code>named_type</code>, <code>is_list</code>, <code>is_non_null</code>, <code>type_kind</code>, <code>is_required</code>, <code>has_default_value</code>, <code>default_value</code> and <code>deprecation_reason</code> also accept camelCase, for example <code>field.type.namedType</code>. These aliases apply only to properties on schema objects inside a script. Map keys, JSON output and the Rhai reference keep their original names.</p>
+<pre><code class="language-rhai">let field = get_field("RepositoryConnection", "nodes");
 describe_type(field.type.named_type, #{limit: 5}).fields
 </code></pre>
 <p><code>get_implementations</code> (alias <code>get_possible_types</code>) lists the possible concrete types for both interfaces and unions:</p>
-<pre><code class="language-rhai">get_implementations(get_type("Node")).map(|t| t.name)
+<pre><code class="language-rhai">get_implementations(get_type("GitObject")).map(|t| t.name)
 </code></pre>
 <h2 id="paths-and-references"><a class="header" href="#paths-and-references">Paths and references</a></h2>
-<p><code>get_root_types()</code> returns the name of each root type in the schema. SWAPI calls its query root <code>Root</code> instead of <code>Query</code>.</p>
+<p><code>get_root_types()</code> returns the name of each root type in the schema. The GitHub schema names its query root <code>Query</code>.</p>
 <pre><code class="language-rhai">let root = get_root_types().query;
-shortest_path(root, "Film")  // ["film"]
+shortest_path(root, "Repository")  // ["repository"]
 </code></pre>
-<p><code>shortest_path</code> returns the path with the fewest fields. For ties, it prefers fewer type conditions such as <code>... on Person</code>. The path omits field arguments; use <code>follow_fields</code> or <code>find_paths</code> for signatures, types, and required arguments.</p>
+<p><code>shortest_path</code> returns the path with the fewest fields. For ties, it prefers fewer type conditions such as <code>... on Commit</code>. The path omits field arguments. Use <code>follow_fields</code> or <code>find_paths</code> for signatures, types, and required arguments.</p>
 <p>An interface or union counts as a match if it shares a possible object type with the current selection.</p>
 <div class="table-wrapper">
 <table>
@@ -745,7 +1107,8 @@ shortest_path(root, "Film")  // ["film"]
 </tbody>
 </table>
 </div>
-<p><code>follow_fields(from, steps)</code> validates one output path from an exact type name. Each step is a field name or a type condition such as <code>"... on Person"</code>; a condition refines the current object, interface, or union to an overlapping type. Paths allow at most 16 steps; unknown types or fields, impossible refinements, and aliases raise an error. It returns a field path map:</p>
+<p><code>follow_fields(from, steps)</code> checks a field path from an exact type name and returns a map. Each step is a field name or a type condition such as <code>"... on Commit"</code>. A condition narrows the current object, interface or union to an overlapping type.</p>
+<p>A path can have up to 16 steps. Unknown types or fields, impossible type conditions and aliases raise an error.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -753,17 +1116,18 @@ shortest_path(root, "Film")  // ["film"]
 </thead>
 <tbody>
 <tr><td><code>from</code>, <code>to</code></td><td>Starting and ending type names.</td></tr>
-<tr><td><code>depth</code></td><td>Number of field steps; type conditions do not increase it.</td></tr>
+<tr><td><code>depth</code></td><td>Number of field steps. Type conditions do not increase it.</td></tr>
 <tr><td><code>steps</code></td><td>Field and type condition steps in order.</td></tr>
-<tr><td><code>required_arguments</code></td><td>Required arguments (non-null without defaults) of fields on the path, each <code>#{coordinate, type}</code>, for example hypothetical <code>#{coordinate: "Catalog.product(sku:)", type: "String!"}</code>.</td></tr>
+<tr><td><code>required_<wbr>arguments</code></td><td>Each required argument has a <code>coordinate</code> and a <code>type</code>. Its type is non-null and it has no default value.</td></tr>
 </tbody>
 </table>
 </div>
-<p>A field step contains <code>coordinate</code>, <code>name</code>, <code>signature</code>, <code>type</code>, and <code>named_type</code>. A type condition step contains <code>type_condition</code>. On objects, interfaces and unions, <code>"__typename"</code> can be the last step. <code>type</code> preserves list and non-null markers; <code>named_type</code> strips them.</p>
+<p>The path below requires <code>owner</code> and <code>name</code>. The entry for <code>owner</code> is <code>#{coordinate: "Query.repository(owner:)", type: "String!"}</code>.</p>
+<p>A field step contains <code>coordinate</code>, <code>name</code>, <code>signature</code>, <code>type</code>, and <code>named_type</code>. A type condition step contains <code>type_condition</code>. On objects, interfaces and unions, <code>"__typename"</code> can be the last step. <code>type</code> preserves list and non-null markers. <code>named_type</code> strips them.</p>
 <pre><code class="language-rhai">let root = get_root_types().query;
-follow_fields(root, ["film", "characterConnection", "characters", "homeworld"])
+follow_fields(root, ["repository", "defaultBranchRef", "target", "... on Commit", "oid"])
 </code></pre>
-<p><code>find_paths(from, to, options)</code> returns an array of simple field path maps with the same signatures and required arguments as <code>follow_fields</code>. Results are ordered by fewest total path steps, then fewer type conditions, with deterministic ties. <code>to</code> is a named output type or an exact <code>Type.field</code> coordinate; a field target ends the path at that field. The same type returns one path with <code>depth: 0</code>; no route within <code>max_depth</code> returns <code>[]</code>. If the search exhausts its bounded traversal budget before reaching <code>limit</code>, <code>find_paths</code> raises an error; narrow <code>max_depth</code>, <code>avoid_fields</code>, or the endpoints.</p>
+<p><code>find_paths(from, to, options)</code> returns an array of field path maps with the same signatures and required arguments as <code>follow_fields</code>. Use a named output type or an exact <code>Type.field</code> coordinate for <code>to</code>. A field target ends the path at that field. MockQL sorts simple paths by fewest steps, then fewest type conditions, and breaks ties consistently.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -777,12 +1141,14 @@ follow_fields(root, ["film", "characterConnection", "characters", "homeworld"])
 </table>
 </div>
 <pre><code class="language-rhai">let root = get_root_types().query;
-find_paths(root, "Person", #{limit: 3, max_depth: 4, avoid_fields: ["Film.planetConnection"]})
+find_paths(root, "Repository", #{limit: 2, max_depth: 2, avoid_fields: ["Query.node"]})
 </code></pre>
-<p><code>get_references</code> lists only direct references. It groups them by <code>fields</code>, <code>arguments</code>, <code>input_fields</code>, and <code>directive_arguments</code>. Each entry is a coordinate string. A field that returns <code>[Person]</code> counts as a reference to <code>Person</code>.</p>
-<pre><code class="language-rhai">get_references("Person").fields.extract(0, 5)
+<p>If the start and end types match, you get one path with <code>depth: 0</code>. If no route fits <code>max_depth</code>, the result is <code>[]</code>. If the traversal runs out of budget before reaching <code>limit</code>, <code>find_paths</code> raises an error. Lower <code>max_depth</code>, exclude fields with <code>avoid_fields</code> or narrow the endpoints.</p>
+<p><code>get_references</code> lists only direct references. It groups them by <code>fields</code>, <code>arguments</code>, <code>input_fields</code>, and <code>directive_arguments</code>. Each entry is a coordinate string. A field that returns <code>[Repository]</code> counts as a reference to <code>Repository</code>.</p>
+<pre><code class="language-rhai">get_references("Repository").fields.extract(0, 5)
 </code></pre>
-<p><code>find_references(name, options)</code> returns direct uses as native <code>Reference</code> entries sorted by coordinate in <code>#{total, truncated, items}</code>, unlike ranked <code>SearchResult</code> results from <code>search_schema</code>. <code>total</code> counts matches after filtering, and <code>truncated</code> is true when <code>limit</code> cuts them. Each entry exposes <code>.coordinate</code>, <code>.kind</code>, <code>.signature</code>, and native <code>.definition</code>; JSON uses the same compact <code>coordinate</code>, <code>kind</code>, and <code>signature</code> keys.</p>
+<p><code>find_references(name, options)</code> sorts direct uses by coordinate. In the result <code>#{total, truncated, items}</code>, <code>total</code> counts matches after filtering and <code>truncated</code> indicates whether <code>limit</code> cut the list short.</p>
+<p>Inside the script, each item is a <code>Reference</code> with <code>.coordinate</code>, <code>.kind</code>, <code>.signature</code> and <code>.definition</code>. JSON includes only the coordinate, kind and signature. Use <code>search_schema</code> for ranked search results.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -795,20 +1161,20 @@ find_paths(root, "Person", #{limit: 3, max_depth: 4, avoid_fields: ["Film.planet
 </tbody>
 </table>
 </div>
-<pre><code class="language-rhai">find_references("Person", #{kinds: ["field"], pattern: "characters", limit: 5}).items
+<pre><code class="language-rhai">find_references("Repository", #{kinds: ["field"], pattern: "nodes", limit: 5}).items
 </code></pre>
-<p><code>resolve_schema_coordinate</code> looks up a definition by its exact location in the schema, such as <code>Root.film(filmID:)</code>. The lookup skips the search index. Invalid or unknown coordinates raise an error.</p>
-<p>The function accepts coordinates for types, fields, arguments, input fields, enum values, directives and directive arguments. A meta-field such as <code>__typename</code> has no declared schema coordinate. To check it on a composite type, use <code>follow_fields("Film", ["__typename"])</code>.</p>
-<pre><code class="language-rhai">resolve_schema_coordinate("Root.film(filmID:)").type.text  // "ID"
+<p><code>resolve_schema_coordinate</code> looks up a definition by its exact location in the schema, such as <code>Query.repository(owner:)</code>. The lookup skips the search index. Invalid or unknown coordinates raise an error.</p>
+<p>The function accepts coordinates for types, fields, arguments, input fields, enum values, directives and directive arguments. A meta-field such as <code>__typename</code> has no declared schema coordinate. To check it on a composite type, use <code>follow_fields("Repository", ["__typename"])</code>.</p>
+<pre><code class="language-rhai">resolve_schema_coordinate("Query.repository(owner:)").type.text  // "String!"
 </code></pre>
 <p><code>get_input_types</code> starts at a field, directive, argument, or input field. It follows required and optional inputs breadth-first, ignoring list and non-null markers. It returns each input object, scalar, and enum once, even when types refer back to each other.</p>
-<pre><code class="language-rhai">get_input_types(resolve_schema_coordinate("Film.characterConnection")).map(|t| t.name)
+<pre><code class="language-rhai">get_input_types(resolve_schema_coordinate("Repository.forks")).map(|t| t.name)
 </code></pre>
 <h2 id="introspection"><a class="header" href="#introspection">Introspection</a></h2>
 <p><code>get_types()</code> omits introspection types whose names start with <code>__</code>. <code>get_types_by_pattern("")</code> includes them.</p>
 <pre><code class="language-rhai">get_types_by_pattern("__").map(|t| t.name)
 </code></pre>
-<p>Introspection reports directive definitions but not every place the schema applies a directive. Older servers may omit deprecated inputs and <code>@oneOf</code> metadata.</p>
+<p>Introspection reports directive definitions but not every place the schema applies a directive. Older upstream services may omit deprecated inputs and <code>@oneOf</code> metadata.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -816,8 +1182,8 @@ find_paths(root, "Person", #{limit: 3, max_depth: 4, avoid_fields: ["Film.planet
 </thead>
 <tbody>
 <tr><td><code>is_injected</code></td><td>MockQL supplied the directive definition.</td></tr>
-<tr><td><code>is_builtin</code></td><td>GraphQL defines the directive, such as <code>@oneOf</code>. Its signature may differ from the server’s schema text.</td></tr>
-<tr><td>Descriptions of <code>ID</code>, <code>String</code>, <code>Int</code>, <code>Float</code>, and <code>Boolean</code></td><td>Apollo supplies these descriptions instead of the server.</td></tr>
+<tr><td><code>is_builtin</code></td><td>GraphQL defines the directive, such as <code>@oneOf</code>. Its signature may differ from the upstream schema.</td></tr>
+<tr><td>Descriptions of <code>ID</code>, <code>String</code>, <code>Int</code>, <code>Float</code>, and <code>Boolean</code></td><td>Apollo supplies these descriptions in place of the upstream descriptions.</td></tr>
 </tbody>
 </table>
 </div>
@@ -830,41 +1196,103 @@ let request = #{query: source, variables: #{id: "A"}};
 </code></pre>
 <pre><code class="language-json">["query($id: ID!) { product(id: $id) { title } }", []]
 </code></pre>
-<p>Existing arguments, aliases, variables and fragments are preserved. If you repeat a field at the same response path, MockQL fills missing arguments from other occurrences, including optional arguments, and reuses generated variables. Conflicting values remain errors. For example, <code>draft_query("{ product { title } product { __typename } }")</code> uses one <code>$id</code>. Arguments added to a shared fragment apply everywhere you spread it. Use separate aliases and fragments for independent lookups. Read the generated variable names before supplying values. A composite field with no selection gets <code>{ __typename }</code>. Replace that placeholder with the fields you need. The helper throws if the result is invalid or too large, or the document contains a mutation, subscription or multiple operations.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Query input</th><th>What <code>draft_query</code> does</th></tr>
+</thead>
+<tbody>
+<tr><td>Existing arguments, aliases, variables or fragments</td><td>Preserves them. Check generated variable names before supplying values.</td></tr>
+<tr><td>Repeated field at the same response path</td><td>Fills missing arguments, including optional ones, from other occurrences. Reuses generated variables and rejects conflicts. For example, <code>{ product { title } product { __typename } }</code> needs one <code>$id</code>.</td></tr>
+<tr><td>Shared fragment</td><td>Applies added arguments wherever you spread it. Use separate aliases and fragments for independent lookups.</td></tr>
+<tr><td>Composite field without a selection</td><td>Adds <code>{ __typename }</code>. Replace it with the fields you need.</td></tr>
+<tr><td>Mutation, subscription, multiple operations, invalid or oversized result</td><td>Throws an error.</td></tr>
+</tbody>
+</table>
+</div>
 <h3 id="draft-a-query-from-keywords"><a class="header" href="#draft-a-query-from-keywords">Draft a query from keywords</a></h3>
-<p>Pass a phrase, 1–4 clues or an exact <code>Owner.field</code> to <code>query_examples</code>. Word order helps identify relationships. Exact coordinates are case sensitive. For a known path, try <code>query_examples(["Query.repository", "Repository.forks", "Repository.name"])</code>. When the exact coordinates form one path ending at a leaf, MockQL tries to include them in one draft. For independent roots or disconnected fields, check each suggestion separately. MockQL ignores invalid or deprecated coordinates. If other clues still match, a draft can omit the invalid coordinate. Check the entire selection before you execute it.</p>
-<p>You get up to three maps with a <code>coordinate</code> and a complete <code>query</code> string. Each query passes local validation against the full schema. This helper never executes a query or proposes a mutation. It returns <code>[]</code> when it cannot find a usable query path.</p>
+<p>Pass one to four search phrases or an exact <code>Owner.field</code> coordinate to <code>query_examples</code>. Word order helps identify relationships. Exact coordinates are case sensitive. If they form one field path ending at a leaf, MockQL tries to include them in one draft.</p>
+<pre><code class="language-rhai">query_examples(["Query.repository", "Repository.forks", "Repository.name"])
+</code></pre>
+<p>The function returns up to three maps with a <code>coordinate</code> and a locally validated <code>query</code> string, or <code>[]</code> if it finds no usable query path. It never runs a query or proposes a mutation. It ignores invalid or deprecated coordinates, so check the entire selection. For independent roots or disconnected fields, check each suggestion separately.</p>
+<p>You can also describe the relationship in words.</p>
 <pre><code class="language-rhai">query_examples("repository forks name")
 </code></pre>
-<p>On GitHub, the first proposal selects <code>Repository.name</code> through <code>repository → forks → nodes</code>. Supply values for <code>$owner</code> and <code>$name</code>. Add pagination if you need it. The exact coordinate <code>Repository.name</code> by itself can also lead through <code>node(id:)</code>, so include the relationship when it matters.</p>
-<p>A filter name between the relationship and the result can request an argument, including a member of an input object. For example, suppose <code>orders(status: Status, first: Int)</code> returns a list of <code>Order</code> objects with <code>code</code> and <code>total</code> fields.</p>
+<p>The first draft selects <code>Repository.name</code> through <code>repository</code>, <code>forks</code> and <code>nodes</code>. The coordinate <code>Repository.name</code> alone could lead through <code>node(id:)</code>. Supply <code>$owner</code> and <code>$name</code>. The draft validates offline, but <a href="https://docs.github.com/en/graphql/guides/using-pagination-in-the-graphql-api">GitHub requires pagination</a> on every connection. Add <code>first: 10</code> to <code>forks</code> before running it.</p>
+<p>In this example, an orders API defines <code>orders(status: Status, first: Int)</code> and returns orders with <code>code</code> and <code>total</code> fields. A filter name between the relationship and the result can request an argument, including a member of an input object.</p>
 <pre><code class="language-rhai">query_examples("orders status total")
 </code></pre>
 <p>The draft makes the variable required so that leaving it out cannot silently drop the requested filter.</p>
 <pre><code class="language-graphql">query($status_1: Status!) { orders(status: $status_1) { total } }
 </code></pre>
 <p>Supply a value for every variable the draft declares. If you want to pass <code>null</code> to an optional argument, use a nullable declaration in your own query. You can pass it to <code>draft_query</code> to complete other required arguments.</p>
-<p>For an exact path with a few keywords, try <code>query_examples(["Query.orders", "code and total by status"])</code>. The word <code>by</code> marks <code>status</code> as a filter. When a word is both an argument and an output, use an exact coordinate such as <code>Order.code</code> for the output.</p>
-<p>For several outputs, try <code>query_examples("show code and total for orders with status set")</code>. A compact form such as <code>query_examples("orders status first code total")</code> can bind two filters on the same path. For nested fields, put each filter after its relationship. For one- or two-letter filters, include the field that accepts the filter and use the exact spelling. When a word could name an output or a filter, check the alternatives. The helper tries up to four named relationships and two filters within six field or filter names. Use actual identifiers when possible. It can also recognize some names written with spaces, such as <code>recent orders</code> for <code>recentOrders</code>.</p>
-<p>If the enum has a <code>SHIPPED</code> value, <code>query_examples("orders SHIPPED total")</code> can put it directly in the argument. Always check the selected path, variable names and types. A draft can omit requested fields or use <code>__typename</code> for a composite result. Edit it and call <code>validate_request</code> with the actual values before relying on it.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Argument to <code>query_examples</code></th><th>What to check</th></tr>
+</thead>
+<tbody>
+<tr><td><code>["Query.orders", "code and total by status"]</code></td><td>The word <code>by</code> marks <code>status</code> as a filter. Use an exact coordinate such as <code>Order.code</code> for an ambiguous output.</td></tr>
+<tr><td><code>"show code and total for orders with status set"</code></td><td>The draft should include both outputs.</td></tr>
+<tr><td><code>"orders status first code total"</code></td><td>The draft can bind two filters on one path.</td></tr>
+<tr><td><code>"orders SHIPPED total"</code></td><td>If the enum includes <code>SHIPPED</code>, the draft can use that value directly.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Put each filter after its relationship. For one- or two-letter filters, include the field that accepts the filter and use the exact spelling. MockQL tries up to four named relationships and two filters within six field or filter names. Prefer exact names, though <code>recent orders</code> can match <code>recentOrders</code>.</p>
+<p>Check the path, variable names and types. A draft can omit fields or use <code>__typename</code> as a placeholder. Edit the draft and check it with the actual values.</p>
 <h2 id="operation-validation"><a class="header" href="#operation-validation">Operation validation</a></h2>
-<p><code>validate(source)</code> returns a list of errors or <code>[]</code> for a valid operation. <code>parse(source)</code> runs the same checks and returns a document or throws a detailed error. Neither function sends the operation to the server. When editing a query string in Rhai, <code>source.replace(old, new)</code> changes it in place. Then call <code>validate(source)</code>. Assigning the return value of <code>replace</code> loses the string.</p>
-<pre><code class="language-rhai">validate(`{ film(filmID: "1") { title } }`)  // []
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Local function</th><th>What it checks and returns</th></tr>
+</thead>
+<tbody>
+<tr><td><code>validate</code></td><td>Checks the GraphQL document, including literal <code>@oneOf</code> choices. Returns a list of errors or <code>[]</code>.</td></tr>
+<tr><td><code>parse</code></td><td>Applies the same rules. Returns a validated document or throws an error.</td></tr>
+<tr><td><code>validate_<wbr>request</code></td><td>Also checks operation selection and variable values. Returns a list of errors or <code>[]</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>All three work offline. Pass GraphQL source to <code>validate</code> and <code>parse</code>, or a request map to <code>validate_request</code>. To edit a string in Rhai, call <code>source.replace(old, new)</code> in place, then <code>validate(source)</code>. Assigning the return value of <code>replace</code> loses the string.</p>
+<pre><code class="language-rhai">validate(`{ repository(owner: "octocat", name: "Hello-World") { name } }`)  // []
 </code></pre>
-<p><code>validate(source)</code> checks the document, including literal <code>@oneOf</code> choices, without requiring runtime values. <code>validate_request(request)</code> also selects an operation and checks the supplied values. Both work offline.</p>
-<pre><code class="language-rhai">let source = `query Film($id: ID!) { film(filmID: $id) { title } }`;
-let request = #{query: source, variables: #{id: "1"}};
+<p>Use <code>validate_request</code> to check values that arrive separately from the document.</p>
+<pre><code class="language-rhai">let source = `query Repo($name: String!) { repository(owner: "octocat", name: $name) { name } }`;
+let request = #{query: source, variables: #{name: "Hello-World"}};
 validate_request(request)  // []
 </code></pre>
-<p>The request map accepts <code>query</code> (required GraphQL source), <code>variables</code> (optional map) and <code>operationName</code> (required for multiple operations). Omitted variables are treated as an empty map, so missing required inputs produce errors.</p>
-<p><code>validate_request</code> checks the entire document and the selected operation’s inputs. You can check a mutation without enabling writes. Subscriptions are valid documents but unsupported as requests. An empty error list does not guarantee permissions or server-specific custom scalar rules.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Request key</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>query</code></td><td>Required GraphQL document.</td></tr>
+<tr><td><code>variables</code></td><td>Optional map. If omitted, MockQL checks an empty map and reports missing required inputs.</td></tr>
+<tr><td><code>operationName</code></td><td>Name of the operation to select. Required for a document with multiple operations.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>validate_request</code> checks the entire document and the selected operation’s inputs. You can check a mutation without enabling writes. Subscriptions are valid documents but unsupported as requests. Only the upstream service can confirm permissions and enforce its custom scalar rules.</p>
 <h2 id="live-operations"><a class="header" href="#live-operations">Live operations</a></h2>
-<p>With <code>--graphql-url</code>, <code>execute_operation(request)</code> performs the same checks as <code>validate_request</code> before sending the original inputs to the endpoint with the <code>--header</code> values used for introspection. <code>--schema</code> stays offline.</p>
-<pre><code class="language-rhai">let source = `query Film($id: ID!) { film(filmID: $id) { title } }`;
-execute_operation(#{query: source, variables: #{id: "1"}})
+<p>To try the next example, <a href="#before-you-run-a-live-query">connect to GitHub with credentials</a>. With <code>--graphql-url</code>, <code>execute_operation(request)</code> performs the same checks as <code>validate_request</code> before sending the original inputs to the endpoint with the <code>--header</code> values used for introspection. <code>--schema</code> stays offline.</p>
+<pre><code class="language-rhai">let source = `query Repo($name: String!) { repository(owner: "octocat", name: $name) { name } }`;
+execute_operation(#{query: source, variables: #{name: "Hello-World"}})
 </code></pre>
-<p>Use <code>execute_operation(#{query: source})</code> without variables. For multiple operations, select one by name: <code>execute_operation(#{query: source, variables: #{id: "1"}, operationName: "Film"})</code>. The result is a map with <code>data</code>, <code>errors</code>, and <code>extensions</code> when present. Check <code>errors</code> even when you receive data. Validation, HTTP and transport failures throw script errors.</p>
-<p>Queries work by default. <code>--allow-mutations</code> lets scripts change live data using the configured headers. A timeout does not mean a mutation failed: verify its outcome before retrying. Subscriptions are not supported.</p>
+<p>For a request without variables, use <code>execute_operation(#{query: source})</code>. If the document contains multiple operations, include <code>operationName</code> in the request. Check <code>errors</code> even when the response includes <code>data</code>. The result also includes <code>extensions</code> when present. Validation, HTTP and transport failures throw script errors.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Operation</th><th>Live access</th></tr>
+</thead>
+<tbody>
+<tr><td>Query</td><td>Enabled by default with <code>--graphql-url</code>.</td></tr>
+<tr><td>Mutation</td><td>Requires <code>--allow-mutations</code>. Scripts can change live data with the configured headers. Check the outcome of a timed-out mutation before retrying.</td></tr>
+<tr><td>Subscription</td><td>Unsupported.</td></tr>
+</tbody>
+</table>
+</div>
 <h2 id="operation-visitors"><a class="header" href="#operation-visitors">Operation visitors</a></h2>
 <p>The callback names select how <code>visit</code> walks a document. A single call cannot mix the two styles.</p>
 <div class="table-wrapper">
@@ -881,8 +1309,8 @@ execute_operation(#{query: source, variables: #{id: "1"}})
 <h3 id="syntax-tree-callbacks"><a class="header" href="#syntax-tree-callbacks">Syntax tree callbacks</a></h3>
 <p>GraphQL.js names such as <code>Field</code>, <code>Name</code>, and <code>FragmentDefinition</code> select a depth-first walk of the syntax tree. This example collects each field’s name, alias, and path.</p>
 <pre><code class="language-rhai">let doc = parse(`
-	{ film(filmID: "1") { ...Details } }
-	fragment Details on Film { display: title }
+	{ repository(owner: "octocat", name: "Hello-World") { ...Details } }
+	fragment Details on Repository { display: name }
 `);
 let fields = [];
 visit(doc, #{
@@ -927,7 +1355,7 @@ fields
 <h3 id="edits-and-validation"><a class="header" href="#edits-and-validation">Edits and validation</a></h3>
 <p>Edits produce a new map, not a validated <code>ExecutableDocument</code>. The original document stays unchanged. <code>print_ast</code> converts a parsed document, a syntax tree map, or a subtree to GraphQL source.</p>
 <p>This script removes <code>id</code>, collects the remaining field names, and checks the edited query with <code>validate</code>.</p>
-<pre><code class="language-rhai">let doc = parse(`{ film(filmID: "1") { title id } }`);
+<pre><code class="language-rhai">let doc = parse(`{ repository(owner: "octocat", name: "Hello-World") { name id } }`);
 let edited = visit(doc, #{
 	Field: |node| {
 		if node.name.value == "id" { REMOVE } else { () }
@@ -940,7 +1368,7 @@ let source = print_ast(edited);
 </code></pre>
 <pre><code class="language-json">{
 	"result": {
-		"names": ["film", "title"],
+		"names": ["repository", "name"],
 		"errors": []
 	},
 	"logs": []
@@ -949,8 +1377,8 @@ let source = print_ast(edited);
 <h3 id="typed-callbacks"><a class="header" href="#typed-callbacks">Typed callbacks</a></h3>
 <p>Lowercase callbacks are read-only. A <code>field</code> callback receives the parent type, response key, and field definition for each selection.</p>
 <pre><code class="language-rhai">let doc = parse(`
-	{ film(filmID: "1") { ...Details } }
-	fragment Details on Film { display: title }
+	{ repository(owner: "octocat", name: "Hello-World") { ...Details } }
+	fragment Details on Repository { display: name }
 `);
 let fields = [];
 visit(doc, #{
@@ -962,9 +1390,9 @@ fields
 <h2 id="results-and-limits"><a class="header" href="#results-and-limits">Results and limits</a></h2>
 <p><code>execute</code> accepts JSON-compatible results such as <code>f.name</code> or <code>f.signature</code>, not raw GraphQL nodes. If a script fails, <code>execute</code> sets <code>isError</code> to <code>true</code> and returns the error and logs. The session stays open.</p>
 <pre><code class="language-rhai">print("First five fields");
-describe_type("Film", #{limit: 5}).fields
+describe_type("Repository", #{limit: 5}).fields
 </code></pre>
-<p>Scripts cannot import files or choose a network destination. <code>--timeout</code> applies to introspection and live requests. Live requests also share the script’s five-second deadline. Call <code>search</code> with <code>{}</code> to see the active script limits.</p>
+<p>Scripts cannot import files or choose a network destination. <code>--timeout</code> applies to introspection and live requests. Live requests also share the script’s five-second deadline. Call <code>reference</code> with <code>{}</code> to see the active script limits.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -975,7 +1403,7 @@ describe_type("Film", #{limit: 5}).fields
 <tr><td>Call depth</td><td>Debug builds allow 8 calls and release builds allow 64. Closures count toward the limit.</td></tr>
 <tr><td><code>visit</code></td><td>100,000 traversal events per call. GraphQL.js-style AST paths allow 128 steps, including array indices.</td></tr>
 <tr><td><code>print</code></td><td>64 KiB of captured output.</td></tr>
-<tr><td>MCP response</td><td>The result and logs share a 40 KiB limit. Larger responses produce an error instead of a partial result. <code>.extract(offset, count)</code> returns a page of results.</td></tr>
+<tr><td><code>execute</code> response</td><td>The result and logs share a 40 KiB limit. Larger responses produce an error instead of a partial result. <code>.extract(offset, count)</code> returns a page of results.</td></tr>
 </tbody>
 </table>
 </div>
@@ -1020,6 +1448,7 @@ describe_type("Film", #{limit: 5}).fields
 
         <!-- Custom JS scripts -->
         <script src="languages-3386441c.js"></script>
+        <script src="codemode-85b2945d.js"></script>
 
         <script>
         window.addEventListener('load', function() {
