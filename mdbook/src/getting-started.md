@@ -2,7 +2,7 @@
 
 MockQL (`mockql`) executes GraphQL operations that use `@mock` to ask an LLM provider for mocked response data. Depending on where `@mock` appears, MockQL can pass the operation through unchanged, generate the full response, or merge upstream data with mocked fields.
 
-To find fields in a schema, [build a query for Star Wars characters and their homeworlds](commands/codemode.md) with Code Mode.
+[Code Mode](commands/codemode.md) lets AI agents explore a GraphQL schema without loading the whole schema into the model's context window. Its [three MCP tools](codemode-reference.md#mcp-tools) let agents find fields with `search`, read the Rhai API with `reference` and run scripts with `execute`. Try it offline with [the GitHub schema from the GraphQL AI working group's benchmark](commands/codemode.md#connect-an-mcp-client).
 
 ## Command Shape
 

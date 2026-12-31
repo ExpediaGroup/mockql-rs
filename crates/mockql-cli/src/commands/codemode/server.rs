@@ -32,7 +32,8 @@ use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 
 pub(super) enum Request {
-  Search(Option<Vec<String>>),
+  Reference,
+  Search(Vec<String>),
   Execute(String),
 }
 
@@ -52,9 +53,7 @@ impl ServerHandler for Server {
       .build();
     ServerConfig::new(capabilities)
       .with_server_info(Implementation::new(env!("CARGO_BIN_NAME"), env!("CARGO_PKG_VERSION")))
-      .with_instructions(
-        "Start with search({query: \"your question\"}) for GraphQL schema discovery. Use execute for Rhai scripts and search({}) for the API reference.",
-      )
+      .with_instructions(super::TOOL_GUIDE)
   }
 
   async fn list_skills(
@@ -131,8 +130,8 @@ pub(crate) async fn exec_codemode(args: CodeModeArgs) -> Result<(), CliError> {
       };
       let output = match request {
         Request::Execute(code) => runtime.execute(&code),
-        Request::Search(Some(query)) => runtime.slice_schema(query),
-        Request::Search(None) => ScriptOutput {
+        Request::Search(query) => runtime.slice_schema(query),
+        Request::Reference => ScriptOutput {
           result: Ok(Value::String(format!("{summary}\n{}", codemode::reference()))),
           logs: Vec::new(),
         },

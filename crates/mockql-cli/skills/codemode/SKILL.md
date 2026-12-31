@@ -7,7 +7,7 @@ description: Use the MockQL Code Mode MCP server to find GraphQL types and field
 
 If you already have the operation, skip discovery. Use `validate(source)` for the document or `validate_request(request)` to check variable values too. If the user requests live data and execution is enabled, call `execute_operation(request)` directly. It validates before sending. Run mutations only on explicit request.
 
-If you have a question, start with one MCP `search` call such as `{"query":"Who owns the forks of a repository? Repository forks owner login"}`. For distinct topics, pass an array such as `{"query":["repository forks","owner login"]}`. Use 1–4 nonblank phrases of up to 500 UTF-8 bytes each. The schema excerpt shows relevant fields, arguments and root paths. Call `search` with `{}` for schema counts, execution mode and the full Rhai reference.
+If you have a question, start with one MCP `search` call such as `{"query":"Who owns the forks of a repository? Repository forks owner login"}`. For distinct topics, pass an array such as `{"query":["repository forks","owner login"]}`. The required `query` takes 1–4 nonblank phrases of up to 500 UTF-8 bytes each. The schema excerpt shows relevant fields, arguments and root paths. Call `reference` with `{}` for schema counts, execution mode and the full Rhai reference.
 
 For details missing from the excerpt, pass a Rhai script as `code` to `execute`. Each call starts with fresh variables. Return JSON values in the last expression. The result and logs share a 40 KiB limit. Set `text_only: true` if you only need JSON text.
 

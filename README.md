@@ -58,7 +58,7 @@ You can also send keywords such as `{"query":"repository forks"}`. Use `{"query"
 {"code":"inspect_schema([\"Query.repository\", \"Repository.forks\", \"Repository.owner\", \"RepositoryOwner\"])"}
 ```
 
-[`inspect_schema`](mdbook/src/codemode-reference.md#batch-lookups) returns a map of signatures, type summaries and individual lookup errors. Use [`search_schema`](mdbook/src/codemode-reference.md#schema-search) to rank a phrase or a few alternatives, such as `search_schema(["forks", "repository copies"], #{kinds: ["field"], limit: 5})`. The [benchmark guide](docs/codemode-benchmark.md) shows how to compare retrieval with GraphQL AI working group strategies. Call `search` with `{}` for schema counts and the Rhai reference.
+[`inspect_schema`](mdbook/src/codemode-reference.md#batch-lookups) returns a map of signatures, type summaries and individual lookup errors. Use [`search_schema`](mdbook/src/codemode-reference.md#schema-search) to rank a phrase or a few alternatives, such as `search_schema(["forks", "repository copies"], #{kinds: ["field"], limit: 5})`. The [benchmark guide](docs/codemode-benchmark.md) shows how to compare retrieval with GraphQL AI working group strategies. Call `reference` with `{}` for schema counts, execution mode and the Rhai reference as plain text.
 
 For a short clue, try [`query_examples("repository forks name")`](mdbook/src/codemode-reference.md#draft-a-query-from-keywords) in `execute`. It returns up to three locally validated GraphQL queries with their matching field coordinates. Check the path, add any missing selections and supply all declared variables.
 

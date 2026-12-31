@@ -22,7 +22,7 @@ The [registrar](src/codemode/registrar/mod.rs) builds the Rhai module.
 
 - In [`functions/`](src/codemode/registrar/functions), each folder pairs a Rhai registration in `mod.rs` with its implementation in `definition.rs`. For example, see [`get_fields/`](src/codemode/registrar/functions/get_fields). Small predicates share `utilities.rs`.
 - In [`types/`](src/codemode/registrar/types), each type has its own file under `schema/`, `executable/`, `shared/` or `projections/`. Register getters with `FuncRegistration::new_getter`.
-- MCP `search` with no arguments generates the [reference](src/codemode/tools/search/mod.rs) from Rhai registrations. Keep each function's signature and description together with `.with_params_info(...)` and `.with_comments(...)`.
+- The MCP `reference` tool returns the [Rhai API](src/codemode/tools/reference/mod.rs) generated from Rhai registrations. Keep each function's signature and description together with `.with_params_info(...)` and `.with_comments(...)`.
 
 ### Following a schema search
 

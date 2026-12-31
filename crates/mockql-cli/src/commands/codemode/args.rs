@@ -20,6 +20,7 @@ use clap::Args;
 use mockql_core::codemode::Execution;
 
 #[derive(Debug, Args)]
+#[command(after_help = super::TOOL_GUIDE)]
 pub(crate) struct CodeModeArgs {
   #[command(flatten)]
   source: SchemaSource,
@@ -59,6 +60,7 @@ mod tests {
     let text = help.to_string();
     assert!(text.contains("mockql codemode"));
     assert!(text.contains("--graphql-url"));
+    assert!(text.contains("reference({})"));
     assert!(!text.contains("Rhai API:"));
   }
 

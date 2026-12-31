@@ -43,7 +43,7 @@ struct Parameter {
   type_name: String,
 }
 
-/// Rhai API reference for MCP `search`, available without a user schema.
+/// Rhai API reference generated from the bindings without a user schema.
 pub fn reference() -> String {
   static REFERENCE: LazyLock<String> =
     LazyLock::new(|| build_reference().unwrap_or_else(|err| format!("Could not read Rhai metadata: {err}")));
