@@ -38,13 +38,17 @@ cargo install mockql-cli
 
 ## Explore a schema with code mode
 
-`mockql codemode` starts a stdio MCP server. [Configure your MCP client](mdbook/src/commands/codemode.md#connect-an-mcp-client) to launch it with a local schema or a GraphQL endpoint:
+`mockql codemode` starts an MCP server over stdio or [Streamable HTTP](mdbook/src/commands/codemode.md#serve-over-streamable-http). [Connect your MCP client](mdbook/src/commands/codemode.md#connect-an-mcp-client) to explore a local schema or a GraphQL endpoint:
 
 ```bash
-mockql codemode --schema schema.graphql
-# Or load the schema through introspection:
-mockql codemode --graphql-url https://example.com/graphql
+mockql codemode stdio --schema schema.graphql
+# Serve Streamable HTTP at http://127.0.0.1:8080/mcp:
+mockql codemode http --schema schema.graphql
+# Load the schema through introspection:
+mockql codemode stdio --graphql-url https://example.com/graphql
 ```
+
+If you omit the transport, MockQL uses `stdio`. The HTTP server listens only on `127.0.0.1`. Every local client shares its `--header` credentials and `--allow-mutations` permission.
 
 The server loads the schema once and searches it locally without an LLM provider. On a GitHub schema, call the MCP `search` tool with a question to see a [schema excerpt](mdbook/src/codemode-reference.md#schema-slices) showing related fields and how to reach them.
 

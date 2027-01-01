@@ -1,9 +1,11 @@
 # Code Mode reference
 
-`mockql codemode` starts an MCP server over standard input and output. The server loads the schema on the first tool call and reuses it until it exits. If loading fails, the call returns the error and the next call tries again. The examples use the [GitHub schema from the benchmark](commands/codemode.md#connect-an-mcp-client) unless they specify a different schema.
+`mockql codemode` starts an MCP server over standard input and output. Use `mockql codemode http` for [Streamable HTTP](commands/codemode.md#serve-over-streamable-http).
+
+The server loads the schema on the first tool call and reuses it until it exits. If loading fails, the call returns the error and the next call tries again. The examples use the [GitHub schema from the benchmark](commands/codemode.md#connect-an-mcp-client) unless they specify a different schema.
 
 ```bash
-mockql codemode --schema github.graphql
+mockql codemode stdio --schema github.graphql
 ```
 
 ## Code Mode skill
@@ -158,7 +160,7 @@ A slice preserves required arguments and marks deprecated fields. It can omit op
 
 ## Schema search
 
-The first text search builds a local Tantivy index of names, descriptions and related terms. Later calls in the same session reuse it. A slice requested entirely by reachable field coordinates, such as `slice_schema(["Query.repository", "Repository.name"])`, can skip the index.
+The first text search builds a local Tantivy index of names, descriptions and related terms. The server reuses that index for later searches. If you supply only reachable field coordinates, such as `slice_schema(["Query.repository", "Repository.name"])`, `slice_schema` can skip the index.
 
 ```rhai
 search_schema("repository forks", #{kinds: ["field"], limit: 5})
@@ -573,7 +575,7 @@ On entry, `false` skips a subtree and `BREAK` stops the walk. On leave, only `BR
 
 ## Results and limits
 
-`execute` accepts JSON-compatible results such as `f.name` or `f.signature`, not raw GraphQL nodes. If a script fails, `execute` sets `isError` to `true` and returns the error and logs. The session stays open.
+`execute` accepts JSON-compatible results such as `f.name` or `f.signature`, not raw GraphQL nodes. If a script fails, `execute` sets `isError` to `true` and returns the error and logs. You can run another script after an error.
 
 ```rhai
 print("First five fields");

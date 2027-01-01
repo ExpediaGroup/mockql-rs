@@ -12,35 +12,34 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! MCP capabilities, request handlers, and the lifetime of the stdio scripting worker.
+//! MCP server capabilities and skill and resource handlers.
 
-use super::{CodeModeArgs, skill};
-use crate::CliError;
-use apollo_compiler::ast::OperationType;
-use apollo_compiler::{Schema, validation::Valid};
-use mockql_core::codemode::{self, ScriptOutput, ScriptRuntime};
+use super::skill;
+use super::worker::Sender;
 use rmcp::handler::server::common::reject_cursor;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::model::{
   GetSkillRequestParams, GetSkillResult, Implementation, ListResourcesResult, ListSkillsResult, PaginatedRequestParams,
   ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities, ServerConfig, Skill,
 };
-use rmcp::service::{QuitReason, RequestContext};
-use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt, tool_handler};
-use serde_json::Value;
-use tokio::runtime::Handle;
-use tokio::sync::{mpsc, oneshot};
+use rmcp::service::RequestContext;
+use rmcp::{ErrorData, RoleServer, ServerHandler, tool_handler};
 
-pub(super) enum Request {
-  Reference,
-  Search(Vec<String>),
-  Execute(String),
-}
-
+#[derive(Clone)]
 pub(super) struct Server {
-  pub(super) scripts: mpsc::Sender<(Request, oneshot::Sender<ScriptOutput>)>,
+  pub(super) scripts: Sender,
   tool_router: ToolRouter<Self>,
   skill: Skill,
+}
+
+impl Server {
+  pub(super) fn new(scripts: Sender, tool_router: ToolRouter<Self>, skill: Skill) -> Self {
+    Self {
+      scripts,
+      tool_router,
+      skill,
+    }
+  }
 }
 
 #[tool_handler(router = self.tool_router)]
@@ -92,75 +91,4 @@ impl ServerHandler for Server {
   ) -> Result<ReadResourceResponse, ErrorData> {
     skill::read_resource(request.uri)
   }
-}
-
-pub(crate) async fn exec_codemode(args: CodeModeArgs) -> Result<(), CliError> {
-  let (tool_router, mode) = Server::tools(args.execution_flags());
-  let (scripts, mut requests) = mpsc::channel(1);
-  let server = Server {
-    scripts,
-    tool_router,
-    skill: skill::manifest()?,
-  };
-  // One blocking worker owns the non-Send Rhai engine. It loads the schema on the first tool call and
-  // keeps it for the life of the process. A failed load is not cached, so the next call retries.
-  tokio::task::spawn_blocking(move || {
-    let handle = Handle::current();
-    let mut loaded = None;
-    while let Some((request, reply)) = requests.blocking_recv() {
-      if reply.is_closed() {
-        continue;
-      }
-      if loaded.is_none() {
-        match handle.block_on(args.load()) {
-          Ok((schema, execution)) => {
-            loaded = Some((summary(&schema, mode), ScriptRuntime::with_execution(schema, execution)))
-          }
-          Err(err) => {
-            let _ = reply.send(ScriptOutput {
-              result: Err(format!("Schema load failed: {err}")),
-              logs: Vec::new(),
-            });
-            continue;
-          }
-        }
-      }
-      let Some((summary, runtime)) = loaded.as_mut() else {
-        continue;
-      };
-      let output = match request {
-        Request::Execute(code) => runtime.execute(&code),
-        Request::Search(query) => runtime.slice_schema(query),
-        Request::Reference => ScriptOutput {
-          result: Ok(Value::String(format!("{summary}\n{}", codemode::reference()))),
-          logs: Vec::new(),
-        },
-      };
-      let _ = reply.send(output);
-    }
-  });
-  let service = server
-    .serve(rmcp::transport::stdio())
-    .await
-    .map_err(|err| CliError::Message(format!("MCP initialization failed: {err}")))?;
-  match service.waiting().await {
-    Err(err) | Ok(QuitReason::JoinError(err)) => Err(CliError::Message(format!("MCP server failed: {err}"))),
-    Ok(_) => Ok(()),
-  }
-}
-
-fn summary(schema: &Valid<Schema>, mode: &str) -> String {
-  let count = |kind| {
-    schema
-      .root_operation(kind)
-      .and_then(|name| schema.get_object(name))
-      .map_or(0, |t| t.fields.len())
-  };
-  format!(
-    "Loaded schema: {} query, {} mutation, {} subscription fields; {} types including introspection. Execution: {mode}.",
-    count(OperationType::Query),
-    count(OperationType::Mutation),
-    count(OperationType::Subscription),
-    schema.types.len()
-  )
 }

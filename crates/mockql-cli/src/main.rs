@@ -53,7 +53,7 @@ enum Commands {
   Schema(SchemaArgs),
   #[command(
     name = "codemode",
-    about = "Start a stdio MCP server for exploring a GraphQL schema with Rhai scripts"
+    about = "Start an MCP server over stdio or Streamable HTTP to explore a GraphQL schema with Rhai"
   )]
   CodeMode(CodeModeArgs),
   #[command(about = "Upgrade mockql to the latest release")]

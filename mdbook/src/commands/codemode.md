@@ -145,9 +145,10 @@ After you [install MockQL](https://github.com/ExpediaGroup/mockql-rs/blob/v0.10.
 you can connect your agent through the Model Context Protocol (MCP).
 For example, run this command in the directory that contains `schema.graphql`
 to register MockQL with [Codex](https://developers.openai.com/codex/mcp/).
+If you omit the transport, MockQL uses `stdio`. Pass `stdio` or `http` to choose one.
 
 ```bash
-codex mcp add mockql -- mockql codemode --schema "$PWD/schema.graphql"
+codex mcp add mockql -- mockql codemode stdio --schema "$PWD/schema.graphql"
 ```
 
 To try the example above, download the GitHub benchmark schema and use
@@ -168,7 +169,7 @@ Replace `/data/github.graphql` with the absolute path to your file.
   "mcpServers": {
     "github-codemode": {
       "command": "mockql",
-      "args": ["codemode", "--schema", "/data/github.graphql"]
+      "args": ["codemode", "stdio", "--schema", "/data/github.graphql"]
     }
   }
 }
@@ -178,6 +179,45 @@ MockQL loads the schema on the first tool call and keeps it until restart.
 The [Code Mode reference](../codemode-reference.md#mcp-tools) describes all
 three MCP tools. If you're upgrading from v0.10.0, replace `search({})` with
 `reference({})` to get the Rhai API. `search` now requires a `query`.
+
+### Serve over Streamable HTTP
+
+Run `mockql codemode http` to serve the same tools over Streamable HTTP.
+MockQL listens on `127.0.0.1:8080` by default and prints the URL to stderr.
+Use `--port` to pick another port, or `--port 0` to let the operating system
+pick a free port. Stop the server with Ctrl+C or, on Unix, `SIGTERM`.
+
+```bash
+mockql codemode http --schema schema.graphql
+# stderr: http://127.0.0.1:8080/mcp
+
+mockql codemode http --schema schema.graphql --port 9000
+```
+
+Point your MCP client at `/mcp`. MockQL handles each request independently
+without a session ID.
+
+```json
+{
+  "mcpServers": {
+    "github-codemode": {
+      "type": "http",
+      "url": "http://127.0.0.1:8080/mcp"
+    }
+  }
+}
+```
+
+MockQL implements MCP Streamable HTTP. It does not support the deprecated
+`2024-11-05` HTTP+SSE routes (`GET /sse` and `POST /message`) or a `/health`
+route. To block DNS rebinding, the server accepts only `localhost`,
+`127.0.0.1` and `::1` in the `Host` header. It skips `Origin` checks and HTTP
+authentication.
+
+Every local client that reaches the port can use your `--header` credentials
+and, if enabled, `--allow-mutations`. For that reason, `codemode http` listens
+only on `127.0.0.1`, while `mockql proxy` listens on `0.0.0.0`. Omit
+`--allow-mutations` and use a token with only the permissions you need.
 
 <div id="build-and-validate-the-query"></div>
 <div id="validate-the-request-offline"></div>
@@ -190,13 +230,15 @@ three MCP tools. If you're upgrading from v0.10.0, replace `search({})` with
 | `--schema` | Inspect a local schema and [validate requests offline](../codemode-reference.md#operation-validation). |
 | `--graphql-url` | Inspect the schema through introspection and [run validated queries](../codemode-reference.md#live-operations) with your credentials. |
 
-For live GitHub access, replace the server's `args` with the following
-array. Use a token scoped to the repositories you need and keep it out
-of shared configuration.
+For a stdio client with live GitHub access, replace the `args` array in the
+earlier stdio configuration with the following array. For HTTP, pass the same
+`--graphql-url` and `--header` flags when starting `mockql codemode http`, and
+keep upstream tokens out of client configuration. Use a token scoped to the
+repositories you need.
 
 ```json
 [
-  "codemode",
+  "codemode", "stdio",
   "--graphql-url", "https://api.github.com/graphql",
   "--header", "Authorization: Bearer YOUR_TOKEN"
 ]
