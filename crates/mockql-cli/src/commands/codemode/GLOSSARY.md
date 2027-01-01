@@ -21,11 +21,19 @@ fragment RepoName on Repository { name }
 
 ### What runs and what gets checked
 
+**Server instance**:
+One running Code Mode process. It exposes a single GraphQL schema over stdio or **Streamable HTTP** with execution permissions fixed at startup.
+_Avoid_: Session
+
+**Streamable HTTP**:
+The MCP transport that uses one HTTP endpoint. Clients send JSON-RPC requests over HTTP, and the server can stream responses as Server-Sent Events.
+_Avoid_: MCP SSE, legacy HTTP+SSE
+
 **Offline mode**:
-A session with a local schema file. **Scripts** can inspect the schema and validate **requests** without contacting an upstream service.
+A **server instance** with a local schema file. **Scripts** can inspect the schema and validate **requests** without contacting an upstream service.
 
 **Live mode**:
-A session with a schema from upstream introspection. **Scripts** can send validated queries to that service and can send mutations only when the caller enables writes.
+A **server instance** with a schema loaded through upstream introspection. **Scripts** can send validated queries to that service and can send mutations only when the server operator enables writes.
 
 **Script**:
 A Rhai program the agent writes and the MockQL server runs. A script can inspect the schema, check a **request** or, in **live mode**, call `execute_operation` to send a **request** to the upstream service.

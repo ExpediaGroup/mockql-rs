@@ -13,7 +13,7 @@ This crate handles command-line arguments, files and network connections.
 | `oneshot`   | Runs one GraphQL operation and prints the result to stdout. |
 | `proxy`     | Starts an HTTP server that mocks GraphQL responses and serves GraphiQL. |
 | `schema`    | Prints the schema with `@mock`. Use `--minify` for compact output. |
-| `codemode`  | Starts a stdio MCP server for inspecting a schema with Rhai. |
+| `codemode`  | Starts an MCP server over stdio or Streamable HTTP for inspecting a schema with Rhai. |
 | `upgrade`   | Updates the CLI to the latest release. |
 
 `oneshot` and `proxy` use `MockService` and require a provider.
@@ -21,16 +21,18 @@ This crate handles command-line arguments, files and network connections.
 
 ## Code mode
 
-[`server.rs`](src/commands/codemode/server.rs) loads the schema on the first tool call with the
+[`transport/`](src/commands/codemode/transport) runs the stdio and Streamable HTTP transports.
+[`server.rs`](src/commands/codemode/server.rs) exposes MCP capabilities, skills and resources.
+[`worker.rs`](src/commands/codemode/worker.rs) loads the schema on the first tool call with the
 [shared schema loader](src/commands/shared/schema_source.rs) and keeps one [Rhai sandbox](../mockql-core/src/codemode/tools/execute/mod.rs)
-for the session. [`tools/mod.rs`](src/commands/codemode/tools/mod.rs) routes calls to three MCP tools.
+until the process exits. [`tools/mod.rs`](src/commands/codemode/tools/mod.rs) routes calls to three MCP tools.
 [`search`](src/commands/codemode/tools/search.rs) requires a query and returns a schema slice,
 [`reference`](src/commands/codemode/tools/reference.rs) takes no arguments and returns the Rhai API,
 and [`execute`](src/commands/codemode/tools/execute.rs) runs a Rhai script.
 
 Edit [skills/codemode/SKILL.md](skills/codemode/SKILL.md) to change the agent instructions.
 [`skill.rs`](src/commands/codemode/skill.rs) builds the manifest and Markdown resource from that embedded file.
-The [stdio tests](tests/codemode_mcp.rs) check discovery, content integrity, and compatibility with older clients.
+The [stdio tests](tests/codemode_mcp.rs) and [Streamable HTTP tests](tests/codemode_http.rs) check tool discovery, verify the embedded skill and exercise older clients.
 
 ## Glossary
 

@@ -18,7 +18,8 @@ mod execute;
 mod reference;
 mod search;
 
-use super::server::{Request, Server};
+use super::server::Server;
+use super::worker::Request;
 use mockql_core::codemode::ScriptOutput;
 use rmcp::ErrorData;
 use rmcp::handler::server::router::tool::ToolRouter;

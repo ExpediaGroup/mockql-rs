@@ -649,3 +649,23 @@ async fn codemode_keeps_discovery_local() {
   let text = String::from_utf8(help.stdout).unwrap();
   assert!(!text.contains("--semantic-search"));
 }
+
+#[tokio::test]
+async fn explicit_stdio_subcommand_serves_tools() {
+  let schema = tempfile::NamedTempFile::new().unwrap();
+  std::fs::write(schema.path(), "type Query { hello: String! }").unwrap();
+  let path = schema.path().to_owned();
+  with_args(
+    ProtocolVersion::V_2026_07_28,
+    &["stdio", "--schema", path.to_str().unwrap()],
+    async |client| {
+      assert_eq!(client.list_all_tools().await.unwrap().len(), 3);
+      let call = CallToolRequestParams::new("execute")
+        .with_arguments([("code".into(), json!("get_root_types().query"))].into_iter().collect());
+      let result = client.call_tool(call).await.unwrap();
+      assert_eq!(result.structured_content.unwrap()["result"], "Query");
+    },
+  )
+  .await;
+  schema.close().unwrap();
+}
