@@ -1802,7 +1802,7 @@ dependencies = [
 
 [[package]]
 name = "mockql-cli"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "apollo-compiler",
  "axum",
@@ -1823,7 +1823,7 @@ dependencies = [
 
 [[package]]
 name = "mockql-core"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "apollo-compiler",
  "buildstructor",
@@ -4119,7 +4119,7 @@ checksum = "32ac00cd3f8ec9c1d33fb3e7958a82df6989c42d747bd326c822b1d625283547"
 
 [[package]]
 name = "xtask"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "clap",
