@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-977b1377.js";
+            window.path_to_searchindex_js = "searchindex-b13cfb49.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-1f2d5a1c.js"></script>
@@ -724,8 +724,9 @@ embedding strategies.</p>
 <p>After you <a href="https://github.com/ExpediaGroup/mockql-rs/blob/v0.10.0/README.md#install">install MockQL</a>,
 you can connect your agent through the Model Context Protocol (MCP).
 For example, run this command in the directory that contains <code>schema.graphql</code>
-to register MockQL with <a href="https://developers.openai.com/codex/mcp/">Codex</a>.</p>
-<pre><code class="language-bash">codex mcp add mockql -- mockql codemode --schema "$PWD/schema.graphql"
+to register MockQL with <a href="https://developers.openai.com/codex/mcp/">Codex</a>.
+If you omit the transport, MockQL uses <code>stdio</code>. Pass <code>stdio</code> or <code>http</code> to choose one.</p>
+<pre><code class="language-bash">codex mcp add mockql -- mockql codemode stdio --schema "$PWD/schema.graphql"
 </code></pre>
 <p>To try the example above, download the GitHub benchmark schema and use
 <code>github.graphql</code> in place of <code>schema.graphql</code>.</p>
@@ -740,7 +741,7 @@ Replace <code>/data/github.graphql</code> with the absolute path to your file.</
   "mcpServers": {
     "github-codemode": {
       "command": "mockql",
-      "args": ["codemode", "--schema", "/data/github.graphql"]
+      "args": ["codemode", "stdio", "--schema", "/data/github.graphql"]
     }
   }
 }
@@ -749,6 +750,36 @@ Replace <code>/data/github.graphql</code> with the absolute path to your file.</
 The <a href="#mcp-tools">Code Mode reference</a> describes all
 three MCP tools. If you’re upgrading from v0.10.0, replace <code>search({})</code> with
 <code>reference({})</code> to get the Rhai API. <code>search</code> now requires a <code>query</code>.</p>
+<h3 id="serve-over-streamable-http"><a class="header" href="#serve-over-streamable-http">Serve over Streamable HTTP</a></h3>
+<p>Run <code>mockql codemode http</code> to serve the same tools over Streamable HTTP.
+MockQL listens on <code>127.0.0.1:8080</code> by default and prints the URL to stderr.
+Use <code>--port</code> to pick another port, or <code>--port 0</code> to let the operating system
+pick a free port. Stop the server with Ctrl+C or, on Unix, <code>SIGTERM</code>.</p>
+<pre><code class="language-bash">mockql codemode http --schema schema.graphql
+# stderr: http://127.0.0.1:8080/mcp
+
+mockql codemode http --schema schema.graphql --port 9000
+</code></pre>
+<p>Point your MCP client at <code>/mcp</code>. MockQL handles each request independently
+without a session ID.</p>
+<pre><code class="language-json">{
+  "mcpServers": {
+    "github-codemode": {
+      "type": "http",
+      "url": "http://127.0.0.1:8080/mcp"
+    }
+  }
+}
+</code></pre>
+<p>MockQL implements MCP Streamable HTTP. It does not support the deprecated
+<code>2024-11-05</code> HTTP+SSE routes (<code>GET /sse</code> and <code>POST /message</code>) or a <code>/health</code>
+route. To block DNS rebinding, the server accepts only <code>localhost</code>,
+<code>127.0.0.1</code> and <code>::1</code> in the <code>Host</code> header. It skips <code>Origin</code> checks and HTTP
+authentication.</p>
+<p>Every local client that reaches the port can use your <code>--header</code> credentials
+and, if enabled, <code>--allow-mutations</code>. For that reason, <code>codemode http</code> listens
+only on <code>127.0.0.1</code>, while <code>mockql proxy</code> listens on <code>0.0.0.0</code>. Omit
+<code>--allow-mutations</code> and use a token with only the permissions you need.</p>
 <div id="build-and-validate-the-query"></div>
 
 <div id="validate-the-request-offline"></div>
@@ -767,11 +798,13 @@ three MCP tools. If you’re upgrading from v0.10.0, replace <code>search({})</c
 </tbody>
 </table>
 </div>
-<p>For live GitHub access, replace the server’s <code>args</code> with the following
-array. Use a token scoped to the repositories you need and keep it out
-of shared configuration.</p>
+<p>For a stdio client with live GitHub access, replace the <code>args</code> array in the
+earlier stdio configuration with the following array. For HTTP, pass the same
+<code>--graphql-url</code> and <code>--header</code> flags when starting <code>mockql codemode http</code>, and
+keep upstream tokens out of client configuration. Use a token scoped to the
+repositories you need.</p>
 <pre><code class="language-json">[
-  "codemode",
+  "codemode", "stdio",
   "--graphql-url", "https://api.github.com/graphql",
   "--header", "Authorization: Bearer YOUR_TOKEN"
 ]
@@ -878,8 +911,9 @@ Content-Type: application/json
 <p>For the full working specification, see the repository source docs at <a href="https://github.com/ExpediaGroup/mockql-rs/blob/main/docs/mock-specification.md"><code>docs/mock-specification.md</code></a>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="code-mode-reference"><a class="header" href="#code-mode-reference">Code Mode reference</a></h1>
-<p><code>mockql codemode</code> starts an MCP server over standard input and output. The server loads the schema on the first tool call and reuses it until it exits. If loading fails, the call returns the error and the next call tries again. The examples use the <a href="#connect-an-mcp-client">GitHub schema from the benchmark</a> unless they specify a different schema.</p>
-<pre><code class="language-bash">mockql codemode --schema github.graphql
+<p><code>mockql codemode</code> starts an MCP server over standard input and output. Use <code>mockql codemode http</code> for <a href="#serve-over-streamable-http">Streamable HTTP</a>.</p>
+<p>The server loads the schema on the first tool call and reuses it until it exits. If loading fails, the call returns the error and the next call tries again. The examples use the <a href="#connect-an-mcp-client">GitHub schema from the benchmark</a> unless they specify a different schema.</p>
+<pre><code class="language-bash">mockql codemode stdio --schema github.graphql
 </code></pre>
 <h2 id="code-mode-skill"><a class="header" href="#code-mode-skill">Code Mode skill</a></h2>
 <p>Clients that support <a href="https://modelcontextprotocol.io/extensions/skills/overview">Skills over MCP</a> can load the <code>codemode</code> skill from the server. If your client uses the server name <code>github-codemode</code> as a namespace, look for <code>github-codemode:codemode</code>.</p>
@@ -1010,7 +1044,7 @@ Content-Type: application/json
 </code></pre>
 <p>A slice preserves required arguments and marks deprecated fields. It can omit optional arguments, input fields, enum values and union members. A type can appear by name alone. Using the slice as a standalone schema can silently skip fields behind an interface. Check missing details with <a href="#batch-lookups"><code>inspect_schema</code></a> or <code>get_type("Repository").sdl</code>. Use <code>validate_request</code> to check the request against the full schema.</p>
 <h2 id="schema-search-1"><a class="header" href="#schema-search-1">Schema search</a></h2>
-<p>The first text search builds a local Tantivy index of names, descriptions and related terms. Later calls in the same session reuse it. A slice requested entirely by reachable field coordinates, such as <code>slice_schema(["Query.repository", "Repository.name"])</code>, can skip the index.</p>
+<p>The first text search builds a local Tantivy index of names, descriptions and related terms. The server reuses that index for later searches. If you supply only reachable field coordinates, such as <code>slice_schema(["Query.repository", "Repository.name"])</code>, <code>slice_schema</code> can skip the index.</p>
 <pre><code class="language-rhai">search_schema("repository forks", #{kinds: ["field"], limit: 5})
 </code></pre>
 <p>For an abbreviation, include the expanded name in the same call. For a vague term, add an alternative wording. MockQL combines the ranks from each phrase and, when the joined text fits in 500 bytes, a search for that text. One limit applies to the merged list.</p>
@@ -1388,7 +1422,7 @@ fields
 </code></pre>
 <p>On entry, <code>false</code> skips a subtree and <code>BREAK</code> stops the walk. On leave, only <code>BREAK</code> affects the walk. A leave callback can end with <code>stack.pop()</code> without changing the result.</p>
 <h2 id="results-and-limits"><a class="header" href="#results-and-limits">Results and limits</a></h2>
-<p><code>execute</code> accepts JSON-compatible results such as <code>f.name</code> or <code>f.signature</code>, not raw GraphQL nodes. If a script fails, <code>execute</code> sets <code>isError</code> to <code>true</code> and returns the error and logs. The session stays open.</p>
+<p><code>execute</code> accepts JSON-compatible results such as <code>f.name</code> or <code>f.signature</code>, not raw GraphQL nodes. If a script fails, <code>execute</code> sets <code>isError</code> to <code>true</code> and returns the error and logs. You can run another script after an error.</p>
 <pre><code class="language-rhai">print("First five fields");
 describe_type("Repository", #{limit: 5}).fields
 </code></pre>
